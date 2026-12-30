@@ -14,7 +14,7 @@ Game version 1.0.2.1, offline / single player only.
 4. Test it with `hazeybuild.exe`, then in the game.
 5. Zip the `mods` folder and share it.
 
-Step 2 is by far the most work. The loader does not convert models: it only adds a finished car to the game.
+Step 2 is by far the most work. The loader does not convert models: it only adds a finished car to the game. The order of that work is in [From 3D model to GTA VI: the core steps](From%203D%20model%20to%20GTA%20VI%20-%20core%20steps.md).
 
 ## What you need
 

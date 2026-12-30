@@ -54,6 +54,8 @@ Only want the loader, for example for cars made for s21carloader? [Download the 
 
 Do you make cars? [Read how to make a standalone car](Making%20a%20standalone%20car.md) that works with this loader.
 
+New to it? Start with [the core steps from 3D model to GTA VI](From%203D%20model%20to%20GTA%20VI%20-%20core%20steps.md).
+
 ## Read the code
 
 Nothing is hidden. All code is on this page:
