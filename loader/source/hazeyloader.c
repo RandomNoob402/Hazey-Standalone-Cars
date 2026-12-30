@@ -19,7 +19,8 @@
 #define NEEDS_UNSIGNED 1u
 
 typedef struct {
-    wchar_t name[64];
+    wchar_t name[64], path[MAX_PATH + 300];
+    void *storage_file; /* the .carpatch as DirectStorage has it open */
     uint64_t archive_size;
     uint32_t flags;
     int first, count;
@@ -29,6 +30,7 @@ typedef struct {
 typedef struct {
     Patch *patch;
     uint64_t offset, old_length, new_length;
+    uint64_t in_file; /* where the new bytes are in the .carpatch */
     uint32_t start_count; /* 0: replaced in place, for any read */
     const uint8_t *starts, *old_bytes, *new_bytes;
     volatile LONG hits;
@@ -42,8 +44,8 @@ static Part g_parts[MAX_PARTS];
 static int g_patch_count, g_count;
 static uint64_t g_first = UINT64_MAX, g_last;
 static ReadFn g_read;             /* ntdll's own NtReadFile */
-static ReadFn g_next[2];          /* what our hook calls: ntdll's, or another mod's hook that was there */
-static void **g_slot[2];          /* the import slots we sit in: the launcher's and kernelbase's */
+static ReadFn g_next[3];          /* what our hook calls: ntdll's, or another mod's hook that was there */
+static void **g_slot[3];          /* the import slots we sit in: the launcher's, kernelbase's and larp_runtime's */
 static DWORD g_inside = TLS_OUT_OF_INDEXES; /* set while another mod's hook runs, so two hooks cannot go round */
 static FILE *g_log;
 static CRITICAL_SECTION g_lock;
@@ -213,7 +215,11 @@ static NTSTATUS NTAPI read_hook_windows(HANDLE file, HANDLE event, PIO_APC_ROUTI
                                         PVOID buffer, ULONG length, PLARGE_INTEGER offset, PULONG key) {
     return read_with_cars(1, file, event, apc, ctx, io, buffer, length, offset, key);
 }
-static const ReadFn k_hook[2] = {read_hook_launcher, read_hook_windows};
+static NTSTATUS NTAPI read_hook_runtime(HANDLE file, HANDLE event, PIO_APC_ROUTINE apc, PVOID ctx, PIO_STATUS_BLOCK io,
+                                        PVOID buffer, ULONG length, PLARGE_INTEGER offset, PULONG key) {
+    return read_with_cars(2, file, event, apc, ctx, io, buffer, length, offset, key);
+}
+static const ReadFn k_hook[3] = {read_hook_launcher, read_hook_windows, read_hook_runtime};
 
 /* ---- the patch files ---- */
 
@@ -262,6 +268,7 @@ static void load_patch(const wchar_t *path, const wchar_t *name) {
         r->starts = d + at;
         r->old_bytes = r->starts + 8ull * r->start_count;
         r->new_bytes = r->old_bytes + r->old_length;
+        r->in_file = (uint64_t)(r->new_bytes - d);
         at += 8ull * r->start_count + r->old_length + r->new_length;
         for (int k = 0; k < g_count; k++) { /* two cars in one place: the first one stays */
             Part *o = &g_parts[k];
@@ -278,6 +285,7 @@ static void load_patch(const wchar_t *path, const wchar_t *name) {
         return;
     }
     _snwprintf(p->name, 63, L"%ls", name);
+    _snwprintf(p->path, MAX_PATH + 299, L"%ls", path);
     p->archive_size = archive;
     p->flags = flags;
     p->first = g_count;
@@ -292,12 +300,230 @@ static void load_patch(const wchar_t *path, const wchar_t *name) {
     say("%ls: active, %u parts", name, count);
 }
 
+/* ---- DirectStorage ----
+ *
+ * larp-more-better 0.9 reads the archives through Microsoft's DirectStorage (dstorage.dll), and that does not pass the
+ * read functions above. There a request says "these bytes of this file". For the bytes of an added car it is told to
+ * take them from the .carpatch file, which holds them in one piece. All other requests stay as they are. */
+
+typedef struct {
+    uint64_t compression, types; /* types: bit 0 is 0 when the source is a file */
+    void *file;
+    uint64_t offset;
+    uint32_t size, pad;
+    uint8_t rest[64];
+} StorageRequest; /* DSTORAGE_REQUEST */
+typedef char request_is_104_bytes[sizeof(StorageRequest) == 104 ? 1 : -1];
+typedef struct { uint64_t source; uint16_t capacity; int8_t priority; const char *name; void *device; } StorageQueueDesc;
+typedef HRESULT(WINAPI *StorageOpen)(void *factory, const wchar_t *path, const GUID *iid, void **out);
+typedef void(WINAPI *StorageEnqueue)(void *queue, const StorageRequest *request);
+
+enum { MAX_ARCHIVES = 32, MAX_MIXED = 512 };
+static struct { void *file; HANDLE own; uint64_t size; } g_archive[MAX_ARCHIVES];
+static struct { uint64_t archive, at; uint32_t size; void *file; } g_mixed[MAX_MIXED];
+static int g_mixed_count;
+static void *g_storage; /* the factory */
+static StorageOpen g_storage_open;
+static StorageEnqueue g_storage_enqueue;
+static HANDLE g_storage_ready; /* set when the queue is followed too, or cannot be */
+static wchar_t g_cache[MAX_PATH + 40];
+static SRWLOCK g_storage_lock = SRWLOCK_INIT;
+static const GUID k_factory = {0x6924ea0c, 0xc3cd, 0x4826, {0xb1, 0x0a, 0xf6, 0x4f, 0x4e, 0xd9, 0x27, 0xc1}};
+static const GUID k_file = {0x5de95e7b, 0x955a, 0x4868, {0xa7, 0x3c, 0x24, 0x3b, 0x29, 0xf4, 0xb8, 0xda}};
+static const GUID k_queue = {0xb1c9d643, 0x3a49, 0x44a2, {0xb4, 0x6f, 0x65, 0x36, 0x49, 0x47, 0x0d, 0x18}}; /* IDStorageQueue2 */
+
+static void *method(void *object, int i) { return (*(void ***)object)[i]; }
+
+static int replace_method(void *object, int i, void *by, void **was) {
+    void **at = &(*(void ***)object)[i];
+    DWORD old;
+    if (!VirtualProtect(at, sizeof *at, PAGE_READWRITE, &old)) return 0;
+    *was = *at;
+    InterlockedExchangePointer(at, by);
+    VirtualProtect(at, sizeof *at, old, &old);
+    return 1;
+}
+
+/* the game's archives, as they are opened: only those that a patch is for are remembered */
+static HRESULT WINAPI storage_open(void *factory, const wchar_t *path, const GUID *iid, void **out) {
+    if (g_storage_ready) WaitForSingleObject(g_storage_ready, 5000);
+    HRESULT hr = g_storage_open(factory, path, iid, out);
+    if (hr < 0 || !out || !*out || !path) return hr;
+    HANDLE own = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+    LARGE_INTEGER size = {0};
+    int ours = 0, free_at = -1;
+    if (own != INVALID_HANDLE_VALUE && GetFileSizeEx(own, &size))
+        for (int i = 0; i < g_patch_count; i++) ours |= g_patches[i].archive_size == (uint64_t)size.QuadPart;
+    AcquireSRWLockExclusive(&g_storage_lock);
+    for (int i = 0; i < MAX_ARCHIVES; i++) {
+        if (g_archive[i].file == *out) { /* an earlier file that is closed now was at the same address */
+            CloseHandle(g_archive[i].own);
+            g_archive[i].file = NULL;
+        }
+        if (!g_archive[i].file && free_at < 0) free_at = i;
+    }
+    if (ours && free_at >= 0) {
+        g_archive[free_at].own = own;
+        g_archive[free_at].size = (uint64_t)size.QuadPart;
+        g_archive[free_at].file = *out;
+    }
+    ReleaseSRWLockExclusive(&g_storage_lock);
+    if (ours && free_at < 0) say("DirectStorage: too many archives open, %ls is not followed", path);
+    if ((!ours || free_at < 0) && own != INVALID_HANDLE_VALUE) CloseHandle(own);
+    return hr;
+}
+
+static void *open_for_storage(const wchar_t *path) {
+    void *file = NULL;
+    HRESULT hr = g_storage_open(g_storage, path, &k_file, &file);
+    if (hr >= 0 && file) return file;
+    say("DirectStorage: %ls cannot be opened (%08lX)", path, (unsigned long)hr);
+    problem("Windows' DirectStorage could not open the files of the cars in mods\\hazeyloader\\cache.");
+    return NULL;
+}
+
+/* A request that is partly the car's and partly the game's: put together once, in a small file. g_storage_lock is held. */
+static void *mixed_file(HANDLE own, uint64_t archive, uint64_t at, uint32_t size) {
+    for (int i = 0; i < g_mixed_count; i++)
+        if (g_mixed[i].at == at && g_mixed[i].size == size && g_mixed[i].archive == archive) return g_mixed[i].file;
+    if (g_mixed_count == MAX_MIXED) return NULL;
+    uint8_t *b = malloc(size);
+    uint32_t done = 0;
+    while (b && done < size) {
+        IO_STATUS_BLOCK io = {0};
+        LARGE_INTEGER from;
+        from.QuadPart = (LONGLONG)(at + done);
+        if (g_read(own, NULL, NULL, NULL, &io, b + done, size - done, &from, NULL) != 0 || !io.Information) break;
+        done += (uint32_t)io.Information;
+    }
+    void *file = NULL;
+    if (b && done == size) {
+        wchar_t path[MAX_PATH + 80];
+        DWORD wrote = 0;
+        swap(own, b, at, size);
+        _snwprintf(path, MAX_PATH + 80, L"%ls\\stream_%lu_%d.tmp", g_cache, GetCurrentProcessId(), g_mixed_count);
+        HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        int ok = f != INVALID_HANDLE_VALUE && WriteFile(f, b, size, &wrote, NULL) && wrote == size;
+        if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
+        if (ok) file = open_for_storage(path);
+        else say("DirectStorage: %ls cannot be written (%lu)", path, GetLastError());
+    }
+    free(b);
+    g_mixed[g_mixed_count].archive = archive; /* a failure is remembered as well: it is not tried for every request */
+    g_mixed[g_mixed_count].at = at;
+    g_mixed[g_mixed_count].size = size;
+    g_mixed[g_mixed_count++].file = file;
+    return file;
+}
+
+/* 1 when the request is to be read from another place, which is then in *file and *offset */
+static int elsewhere(HANDLE own, uint64_t archive, uint64_t at, uint32_t size, void **file, uint64_t *offset) {
+    Part *one = NULL;
+    int parts = 0;
+    for (int i = 0; i < g_count; i++) {
+        Part *r = &g_parts[i];
+        if (r->patch->archive_size != archive || at >= r->offset + r->new_length || at + size <= r->offset) continue;
+        if ((r->start_count && !starts_at(r, at)) || !usable(own, r->patch)) continue;
+        one = r;
+        parts++;
+    }
+    if (!parts) return 0;
+    if (parts > 1 || at < one->offset || at + size > one->offset + one->new_length) {
+        *file = mixed_file(own, archive, at, size);
+        *offset = 0;
+    } else {
+        if (!one->patch->storage_file) one->patch->storage_file = open_for_storage(one->patch->path);
+        *file = one->patch->storage_file;
+        *offset = one->in_file + (at - one->offset);
+        if (InterlockedIncrement(&one->hits) <= 8)
+            say("%ls: part %d given (%u bytes at +%llu, DirectStorage)", one->patch->name, (int)(one - &g_parts[one->patch->first]),
+                size, (unsigned long long)(at - one->offset));
+    }
+    return *file != NULL;
+}
+
+static void WINAPI storage_enqueue(void *queue, const StorageRequest *request) {
+    if (request && !(request->types & 1) && request->size && request->offset < g_last && request->offset + request->size > g_first) {
+        HANDLE own = NULL;
+        uint64_t archive = 0, offset = 0;
+        void *file = NULL;
+        DWORD error = GetLastError();
+        AcquireSRWLockExclusive(&g_storage_lock);
+        for (int i = 0; i < MAX_ARCHIVES; i++)
+            if (g_archive[i].file && g_archive[i].file == request->file) own = g_archive[i].own, archive = g_archive[i].size;
+        int other = own && elsewhere(own, archive, request->offset, request->size, &file, &offset);
+        ReleaseSRWLockExclusive(&g_storage_lock);
+        SetLastError(error);
+        if (other) {
+            StorageRequest changed = *request;
+            changed.file = file;
+            changed.offset = offset;
+            g_storage_enqueue(queue, &changed);
+            return;
+        }
+    }
+    g_storage_enqueue(queue, request);
+}
+
+/* All queues share one table of methods. To find it a queue of our own is made, which may not be done while Windows is
+ * still loading this DLL: a thread of its own does it, and the first archive to be opened waits for that. */
+static DWORD WINAPI follow_queue(LPVOID x) {
+    (void)x;
+    StorageQueueDesc desc = {0, 0x80, 0, "hazeyloader", NULL};
+    void *queue = NULL;
+    HRESULT hr = ((HRESULT(WINAPI *)(void *, const StorageQueueDesc *, const GUID *, void **))method(g_storage, 3))(g_storage, &desc, &k_queue, &queue);
+    int ok = hr >= 0 && queue && replace_method(queue, 3, (void *)storage_enqueue, (void **)&g_storage_enqueue);
+    if (queue) ((ULONG(WINAPI *)(void *))method(queue, 2))(queue);
+    if (ok) say("DirectStorage is followed too");
+    else {
+        say("DirectStorage: no queue (%08lX)", (unsigned long)hr);
+        problem("This launcher reads the game through DirectStorage, and the loader could not follow that.");
+    }
+    SetEvent(g_storage_ready);
+    return 0;
+}
+
+/* Only where larp-more-better has it running already: then its settings are made, and asking for it changes nothing. */
+static void follow_storage(const wchar_t *mods) {
+    wchar_t v[8] = L"";
+    GetEnvironmentVariableW(L"LARP_PC_DSTORAGE", v, 8);
+    HMODULE dll = GetModuleHandleW(L"dstorage.dll");
+    if (wcscmp(v, L"1") != 0 || !dll || !GetModuleHandleW(L"dstoragecore.dll")) return;
+    WIN32_FIND_DATAW fd; /* the small files of an earlier run */
+    wchar_t path[MAX_PATH + 300];
+    _snwprintf(g_cache, MAX_PATH + 40, L"%ls\\hazeyloader\\cache", mods);
+    _snwprintf(path, MAX_PATH + 300, L"%ls\\stream_*.tmp", g_cache);
+    HANDLE find = FindFirstFileW(path, &fd);
+    if (find != INVALID_HANDLE_VALUE) {
+        do {
+            _snwprintf(path, MAX_PATH + 300, L"%ls\\%ls", g_cache, fd.cFileName);
+            DeleteFileW(path);
+        } while (FindNextFileW(find, &fd));
+        FindClose(find);
+    }
+    HRESULT(WINAPI *get)(const GUID *, void **) = (void *)GetProcAddress(dll, "DStorageGetFactory");
+    HRESULT hr = get ? get(&k_factory, &g_storage) : E_FAIL;
+    HANDLE thread = NULL;
+    if (hr >= 0 && g_storage) {
+        g_storage_ready = CreateEventW(NULL, TRUE, FALSE, NULL);
+        g_storage_open = (StorageOpen)method(g_storage, 4);
+        void *was;
+        if (g_storage_ready && replace_method(g_storage, 4, (void *)storage_open, &was)) thread = CreateThread(NULL, 0, follow_queue, NULL, 0, NULL);
+    }
+    if (thread) CloseHandle(thread);
+    else {
+        if (g_storage_ready) SetEvent(g_storage_ready);
+        say("DirectStorage: cannot be followed (%08lX)", (unsigned long)hr);
+        problem("This launcher reads the game through DirectStorage, and the loader could not follow that.");
+    }
+}
+
 /* ---- the signature check ---- */
 
 /* mov al,[rdx+8]; test al,1; sete dl; jmp: "check this archive's signature?" (vicerpf, vicerpf_mods.cpp).
  * The three bytes of "sete dl" are what this loader, and others like it, change. Whoever comes first does it, so the
  * place is known by the bytes around them, and "already off" is as good as doing it. */
-enum { TIJD = 0x6AF783D4, GROOTTE = 184995840, CHECK_AT = 0x8EC200, CHECK_GOES_TO = 0x8EC210 }; /* game 1.0.2.1 */
+enum { TIJD = 0x6AF783D4, GROOTTE = 184995840 /* or more: larp-more-better 0.9 adds its own parts to the game */, CHECK_AT = 0x8EC200, CHECK_GOES_TO = 0x8EC210 }; /* game 1.0.2.1 */
 static const uint8_t k_check[9] = {0x8A, 0x42, 0x08, 0xA8, 0x01, 0x0F, 0x94, 0xC2, 0xE9};
 static uint8_t *volatile g_game;  /* the game, once it is mapped */
 static uint8_t *volatile g_check; /* the place, once it is found */
@@ -305,7 +531,7 @@ static uint8_t *vind_spel(void);
 
 static int is_known_game(const uint8_t *b) {
     const uint8_t *pe = b + *(const uint32_t *)(b + 60);
-    return *(const uint32_t *)(pe + 8) == TIJD && *(const uint32_t *)(pe + 80) == GROOTTE;
+    return *(const uint32_t *)(pe + 8) == TIJD && *(const uint32_t *)(pe + 80) >= GROOTTE;
 }
 
 /* the ways to write "dl = 0" in three bytes */
@@ -500,7 +726,7 @@ static uint8_t *vind_spel(void) {
             uint8_t *b = q.BaseAddress;
             if (b[0] == 'M' && b[1] == 'Z') {
                 uint32_t pe = *(uint32_t *)(b + 60);
-                if (pe < 0x300 && *(uint32_t *)(b + pe) == 0x4550 && *(uint32_t *)(b + pe + 8) == TIJD && *(uint32_t *)(b + pe + 80) == GROOTTE) {
+                if (pe < 0x300 && *(uint32_t *)(b + pe) == 0x4550 && *(uint32_t *)(b + pe + 8) == TIJD && *(uint32_t *)(b + pe + 80) >= GROOTTE) {
                     MEMORY_BASIC_INFORMATION c; /* the game that runs, not a copy of the file that something reads */
                     if (VirtualQuery(b + CHECK_AT, &c, sizeof c) && c.State == MEM_COMMIT && (c.Protect & 0xF0)) return b;
                 }
@@ -600,7 +826,7 @@ static int watch_reads(int which, HMODULE module) {
  * front again and calls the other one. */
 static void stay_first(void) {
     static volatile LONG times;
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < 3; i++) {
         void *now = g_slot[i] ? *g_slot[i] : NULL;
         DWORD old;
         if (!now || now == (void *)k_hook[i] || times >= 8) continue;
@@ -730,6 +956,8 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID reserved) {
     g_inside = TlsAlloc();
     if (!g_read || g_inside == TLS_OUT_OF_INDEXES) return TRUE;
     int streamed = watch_reads(0, GetModuleHandleW(NULL)), tables = watch_reads(1, GetModuleHandleW(L"kernelbase.dll"));
+    streamed |= watch_reads(2, GetModuleHandleW(L"larp_runtime.dll")); /* larp-more-better 0.9: there the program is the game itself */
+    follow_storage(dir);
     uint32_t flags = 0;
     for (int i = 0; i < g_patch_count; i++) flags |= g_patches[i].flags;
     if (flags & NEEDS_UNSIGNED) {

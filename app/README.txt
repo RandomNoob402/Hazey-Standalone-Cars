@@ -1,4 +1,4 @@
-HAZEY STANDALONE LOADER 0.4 (test version)
+HAZEY STANDALONE LOADER 0.5 (test version)
 Made by hazey
 
 Adds standalone cars to your launcher and turns them on and off. For PC, game version 1.0.2.1, offline / single player only.
@@ -53,6 +53,10 @@ Three files are programs, so Notepad cannot show them. Their full source code is
   files\engine\car_switch.dll   only the on/off switch of a car, it does nothing itself
 https://github.com/RandomNoob402/Hazey-Standalone-Cars
 
+NEW IN 0.5
+- Made for Larp More Better 0.9 too. That launcher runs and reads the game in another way, so the cars did not spawn there
+  ("Invalid vehicle model").
+
 NEW IN 0.4
 - The cars are always in the list of VISE Menu, also when the launcher loads VISE later.
 
@@ -62,7 +66,7 @@ NEW IN 0.2
 - You get a message when the cars cannot be added, and why.
 - Menyoo gets a script for every car that is on.
 
-Tested with LARP. Players use it with VODKA; I cannot test that myself, so tell me if a car does not spawn there.
+Tested with LARP. Players use it with VODKA and Larp More Better; I cannot test those myself, so tell me if a car does not spawn there.
 
 CREDITS
 App by hazey. The loader is based on s21carloader by S21 (MIT licence, see LICENSES.txt).
