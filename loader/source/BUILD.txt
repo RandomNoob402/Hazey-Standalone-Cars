@@ -16,4 +16,4 @@ Your own build can differ a little more: the output name, the folder and the ver
 SHA-256 OF THE FILES IN THE APP
 0999a1a8bc694acc93c1a418687c539eaaab5e465068911caec60de445a67109  car_switch.dll
 f671e761698a3cd7e4b830c13ef37c3164f1aefb0b816995d5ebb033c5023d47  hazeybuild.exe
-809f7dce52f96b4647c27cbcb2f49f20d9cee6f19845d7784d0ee8069f8fe548  hazeyloader.dll
+62c1809627c089cd206359923b012fa76f8589c5d99d0efbf499b9750274789f  hazeyloader.dll

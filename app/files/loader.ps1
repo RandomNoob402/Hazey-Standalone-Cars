@@ -1,4 +1,4 @@
-# Hazey Standalone Loader 0.2, made by hazey. Adds standalone cars to your launcher and turns them on and off.
+# Hazey Standalone Loader 0.4, made by hazey. Adds standalone cars to your launcher and turns them on and off.
 # It never changes the files of the game. It only works in the "mods" folder of your launcher:
 #   mods\<car>\ and mods\<car>.dll        one car (the .dll is only the on/off switch, it does nothing itself)
 #   mods\hazeyloader.dll, mods\hazeyloader\   the loader that brings the cars into the game, in memory
@@ -11,7 +11,7 @@ $note=Join-Path $here 'settings.txt'
 $engine=Join-Path $here 'engine'
 Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem,Microsoft.VisualBasic
 $engineHash=@{
-    'hazeyloader.dll'='809f7dce52f96b4647c27cbcb2f49f20d9cee6f19845d7784d0ee8069f8fe548'
+    'hazeyloader.dll'='62c1809627c089cd206359923b012fa76f8589c5d99d0efbf499b9750274789f'
     'hazeybuild.exe'='f671e761698a3cd7e4b830c13ef37c3164f1aefb0b816995d5ebb033c5023d47'
     'car_switch.dll'='0999a1a8bc694acc93c1a418687c539eaaab5e465068911caec60de445a67109'
 }
@@ -584,7 +584,7 @@ function SetGame($p) {
 function Report {
     # text to send along with a question; the name of the Windows user is taken out
     $o=New-Object Text.StringBuilder
-    $null=$o.AppendLine('Hazey Standalone Loader 0.2').AppendLine("Windows $([Environment]::OSVersion.Version)").AppendLine("Launcher: $($script:Base)")
+    $null=$o.AppendLine('Hazey Standalone Loader 0.4').AppendLine("Windows $([Environment]::OSVersion.Version)").AppendLine("Launcher: $($script:Base)")
     foreach($c in $script:Cars) {
         $null=$o.AppendLine("Car: $($c.Id) | $($c.Name) | $($c.Version) | $(if($c.On){'on'}else{'off'}) $($c.Broken)")
     }

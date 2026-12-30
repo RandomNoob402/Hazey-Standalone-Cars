@@ -520,10 +520,11 @@ static uint8_t *dichtbij(uint8_t *b) {
     return 0;
 }
 
-/* VISE's menu reads the added cars from this list. Only when VISE is there; only our own lines are added. */
+/* VISE's menu reads the added cars from this list. Written right away and always: many launchers load VISE after this
+ * loader, so whether it is there cannot be asked yet. Only our own lines are added. */
 static void menu_lines(void) {
     wchar_t p[MAX_PATH + 64]; DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", p, MAX_PATH);
-    if (!GetModuleHandleW(L"vise_core.dll") || !n || n > MAX_PATH - 32) return;
+    if (!n || n > MAX_PATH - 32) return;
     wcscat(p, L"\\VehicleForge"); CreateDirectoryW(p, 0); wcscat(p, L"\\addons.tsv");
     HANDLE f = CreateFileW(p, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, 0, OPEN_ALWAYS, 0, 0);
     if (f == INVALID_HANDLE_VALUE) { say("menu: list could not be opened"); return; }
@@ -537,11 +538,10 @@ static void menu_lines(void) {
         char line[512]; int m = snprintf(line, sizeof line, "%s%s\t%016llx\t%s\n", open ? "\n" : "", g_car[i].name, (unsigned long long)g_car[i].model, g_car[i].title);
         if (m > 0 && m < (int)sizeof line) { WriteFile(f, line, m, &k, 0); added++; open = 0; }
     }
-    CloseHandle(f); say("menu: %d car(s) added to the list", added);
+    CloseHandle(f); say("menu: %d of %d car(s) new in the list for VISE", added, g_cars);
 }
 
 static DWORD WINAPI werk(void *x) {
-    menu_lines();
     int any = 0; for (int i = 0; i < g_cars; i++) any |= g_car[i].sound != 0;
     if (!any) return 0;
     (void)x; uint8_t *b = 0;
@@ -718,6 +718,7 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID reserved) {
     }
     _snwprintf(path, MAX_PATH + 300, L"%ls\\hazeyloader\\cache\\cars.tsv", dir);
     read_cars(path);
+    if (g_cars) menu_lines(); /* before the other mods load */
     if (g_cars) { /* a thread: it starts when this DLL is loaded, and waits for the game */
         HMODULE stay;
         GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, (LPCWSTR)(void *)DllMain, &stay);

@@ -451,7 +451,7 @@ foreach($i in @('Copy report for help',{
 }),@('Pick game folder...',{
     Try-Do { PickGame }
 }),@('How do I spawn a car?',{
-    Ask 'Spawn a car' "VISE Menu: your car is in the list of add-on vehicles.`n`nMenyoo: run the script hazey_ + the name of the car, in its list of scripts.`n`nOther trainers: click `"Copy spawn code`" on the car and paste it where you type a vehicle.`n`nThe cars drive and sound like the car named on the card." 'Close' $null
+    Ask 'Spawn a car' "VISE Menu: the vehicle spawner has a block INSTALLED ADD-ONS at the top. Not there? Click Refresh Installed Add-ons.`n`nViceMenu (ViceHook 0.35 or newer): Spawn, Vehicles, Add-on cars.`n`nMenyoo: run the script hazey_ + the name of the car, in its list of scripts.`n`nOther trainers: click `"Copy spawn code`" on the car and paste it where you type a vehicle.`n`nThe cars drive and sound like the car named on the card." 'Close' $null
 }),@('Remove the loader...',{
     Ask 'Remove the loader?' 'This takes hazeyloader out of your launcher. Turn all cars off first. The cars stay in the mods folder, but they no longer load.' 'Remove loader' {
         RemoveLoader

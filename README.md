@@ -10,7 +10,7 @@ Looking for my cars that replace a car from the game? Those are at [Hazey Car Lo
 
 An app that adds my standalone cars and turns them on and off.
 
-**[Download Hazey Standalone Loader 0.2 (test version, 1 MB)](https://github.com/RandomNoob402/Hazey-Standalone-Cars/raw/main/Hazey%20Standalone%20Loader%20%28by%20hazey%29.zip)**
+**[Download Hazey Standalone Loader 0.4 (test version, 1 MB)](https://github.com/RandomNoob402/Hazey-Standalone-Cars/raw/main/Hazey%20Standalone%20Loader%20%28by%20hazey%29.zip)**
 
 1. Unzip it and open `Hazey Standalone Loader.cmd`
 2. Pick your launcher folder, the one with `larp.exe` or `vodka.exe` in it
@@ -23,8 +23,8 @@ It also finds cars you installed by hand. More help is in the [README](app/READM
 
 | Car | Version | Drives and sounds like | Spawn code | Download |
 |---|---|---|---|---|
-| BMW M3 CS Touring | 0.4 (test version) | Jugular | `0x09B2D002D0E18DE2` | [Download (7 MB)](https://github.com/RandomNoob402/Hazey-Standalone-Cars/raw/main/cars/BMW%20M3%20CS%20Touring%20ADD-ON%200.4%20%28by%20hazey%29.zip) |
-| BMW M5 Touring (G99) | 0.2 (test version) | Jugular | `0x237FB1DF01D48B3F` | [Download (7 MB)](https://github.com/RandomNoob402/Hazey-Standalone-Cars/raw/main/cars/BMW%20M5%20Touring%20ADD-ON%200.2%20%28by%20hazey%29.zip) |
+| BMW M3 CS Touring | 0.5 (test version) | Jugular | `0x09B2D002D0E18DE2` | [Download (7 MB)](https://github.com/RandomNoob402/Hazey-Standalone-Cars/raw/main/cars/BMW%20M3%20CS%20Touring%20ADD-ON%200.5%20%28by%20hazey%29.zip) |
+| BMW M5 Touring (G99) | 0.4 (test version) | Jugular | `0x237FB1DF01D48B3F` | [Download (7 MB)](https://github.com/RandomNoob402/Hazey-Standalone-Cars/raw/main/cars/BMW%20M5%20Touring%20ADD-ON%200.4%20%28by%20hazey%29.zip) |
 
 You can use both cars together. The loader is already inside each car.
 
@@ -65,6 +65,10 @@ Nothing is hidden. All code is on this page:
 The app files are plain text: you can open the same files with Notepad after you download the app. How to build the three programs yourself is in [loader/source/BUILD.txt](loader/source/BUILD.txt).
 
 ## Problems?
+
+**Can't find the car in the menu?** VISE Menu: vehicle spawner, block INSTALLED ADD-ONS at the top; click "Refresh Installed Add-ons" if it is empty. ViceMenu (ViceHook 0.35 or newer): Spawn, Vehicles, Add-on cars. Or use the spawn code from the table.
+
+**"There is no car for this app in this zip"?** You have the other app, Hazey Car Loader. For these cars you need the Hazey Standalone Loader on this page.
 
 **The car does not appear, and the trainer says it worked?** In the first versions the loader gave up without a message when another mod had changed the same place in the game. Get the newest version of the app or of the car. Now it works together with such a mod, or tells you on the screen what is wrong.
 

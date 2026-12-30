@@ -1,4 +1,4 @@
-HAZEY STANDALONE LOADER 0.2 (test version)
+HAZEY STANDALONE LOADER 0.4 (test version)
 Made by hazey
 
 Adds standalone cars to your launcher and turns them on and off. For PC, game version 1.0.2.1, offline / single player only.
@@ -11,7 +11,7 @@ HOW TO USE
 4. Pick your launcher folder: the one with larp.exe or vodka.exe in it. You only do this once.
 5. Drag a car zip into the window. You do not need to unzip it.
 6. Wait until the car says "On and ready to spawn", then start the game.
-7. Spawn it: in VISE Menu it is in the list of add-on vehicles. In Menyoo, run the script hazey_ + the name of the car. For other trainers, click "Copy spawn code".
+7. Spawn it: in VISE Menu it is under INSTALLED ADD-ONS in the vehicle spawner (click "Refresh Installed Add-ons" if it is not there), in ViceMenu under Spawn, Vehicles, Add-on cars. In Menyoo, run the script hazey_ + the name of the car. For other trainers, click "Copy spawn code".
 
 You can also put car zips in the "cars" folder next to this app. They show up when you open it, turned off.
 
@@ -52,6 +52,9 @@ Three files are programs, so Notepad cannot show them. Their full source code is
   files\engine\hazeybuild.exe   prepares the cars for the game
   files\engine\car_switch.dll   only the on/off switch of a car, it does nothing itself
 https://github.com/RandomNoob402/Hazey-Standalone-Cars
+
+NEW IN 0.4
+- The cars are always in the list of VISE Menu, also when the launcher loads VISE later.
 
 NEW IN 0.2
 - Works together with other mods that change the same place in the game. In 0.1 the cars then stayed away without a message.
