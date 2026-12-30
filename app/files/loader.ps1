@@ -1,4 +1,4 @@
-# Hazey Standalone Loader 0.1, made by hazey. Adds standalone cars to your launcher and turns them on and off.
+# Hazey Standalone Loader 0.2, made by hazey. Adds standalone cars to your launcher and turns them on and off.
 # It never changes the files of the game. It only works in the "mods" folder of your launcher:
 #   mods\<car>\ and mods\<car>.dll        one car (the .dll is only the on/off switch, it does nothing itself)
 #   mods\hazeyloader.dll, mods\hazeyloader\   the loader that brings the cars into the game, in memory
@@ -11,7 +11,7 @@ $note=Join-Path $here 'settings.txt'
 $engine=Join-Path $here 'engine'
 Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem,Microsoft.VisualBasic
 $engineHash=@{
-    'hazeyloader.dll'='846a73d04a916c39ff74487800b1a7be682f7bb040af51b5123d09c5b9b444af'
+    'hazeyloader.dll'='809f7dce52f96b4647c27cbcb2f49f20d9cee6f19845d7784d0ee8069f8fe548'
     'hazeybuild.exe'='f671e761698a3cd7e4b830c13ef37c3164f1aefb0b816995d5ebb033c5023d47'
     'car_switch.dll'='0999a1a8bc694acc93c1a418687c539eaaab5e465068911caec60de445a67109'
 }
@@ -245,6 +245,55 @@ function PutLoader {
     if(Exists $d){ [IO.File]::Delete($d) }
 }
 
+# When a car is on, the newest loader of this app is put in the mods folder. A newer one that is already there stays.
+function UpdateLoader {
+    if(!$script:Mods -or (GameRuns) -or (OtherLoaders) -or !@($script:Cars | Where-Object On)) {
+        return
+    }
+    PutLoader
+}
+
+# Reads in the log of the loader why the cars were not in the game the last time.
+function LastProblem {
+    # what the loader wrote down when the cars did not get into the game the last time
+    if(!$script:Mods -or !@($script:Cars | Where-Object On)){ return }
+    $l=Join-Path $script:Mods 'hazeyloader\hazeyloader.log'
+    $d=Join-Path $script:Mods 'hazeyloader.dll'
+    if(!(Exists $l) -or !(Exists $d)){ return }
+    if((Get-Item -LiteralPath $d).LastWriteTimeUtc -gt (Get-Item -LiteralPath $l).LastWriteTimeUtc) {
+        return
+    }  # the loader was replaced since
+    try {
+        $f=[IO.File]::Open($l,'Open','Read','ReadWrite')
+        try{ $t=(New-Object IO.StreamReader $f).ReadToEnd() } finally{ $f.Dispose() }
+    } catch{ return }
+    if($t -match 'PROBLEM: ([^\r\n]+)'){ $matches[1] }
+}
+
+# ---- Menyoo: a small script per car, only when Menyoo is there
+# Where the Menyoo script of a car goes. Nothing when Menyoo is not in this launcher.
+function MenyooFile($c) {
+    if($c.Model -and $c.Id) {
+        foreach($p in $script:Base,$script:Mods) {
+            $d=Join-Path $p 'menyooStuff'
+            if(Exists $d){ return (Join-Path $d "scripts\hazey_$($c.Id).ms") }
+        }
+    }
+}
+
+# Writes or removes that script. It only spawns the car.
+function MenyooScript($id,[bool]$on) {
+    $c=GetCar $id
+    $f=MenyooFile $c
+    if(!$f){ return }
+    if($on) {
+        $n=$c.Name -replace '[^\w \-().]',''
+        $null=[IO.Directory]::CreateDirectory((Split-Path $f -Parent))
+        [IO.File]::WriteAllText($f,"# $n (add-on): spawns the car and puts the player in it`r`nnotify $n | Spawning the car`r`nspawn_vehicle $($c.Model) on`r`n",(New-Object Text.UTF8Encoding($false)))
+    }
+    elseif(Exists $f){ [IO.File]::Delete($f) }
+}
+
 # ---- on, off, remove
 # On = the small .dll with the name of the car is there. The launcher and the loader look at that.
 function TurnOn($id) {
@@ -265,6 +314,7 @@ function TurnOn($id) {
     if(Exists $f){ [IO.File]::Delete($f) }
     [IO.File]::WriteAllBytes($f,(OwnFile 'car_switch.dll'))
     if(Exists "$f.disabled"){ [IO.File]::Delete("$f.disabled") }
+    try{ MenyooScript $c.Id $true } catch{}
     Refresh
 }
 
@@ -272,6 +322,7 @@ function TurnOn($id) {
 function TurnOff($id) {
     MustBeClosed
     $c=GetCar $id
+    try{ MenyooScript $c.Id $false } catch{}
     $f=Join-Path $script:Mods "$($c.Id).dll"
     if(Exists $f) {
         if(Exists "$f.disabled"){ [IO.File]::Delete("$f.disabled") }
@@ -533,7 +584,7 @@ function SetGame($p) {
 function Report {
     # text to send along with a question; the name of the Windows user is taken out
     $o=New-Object Text.StringBuilder
-    $null=$o.AppendLine('Hazey Standalone Loader 0.1').AppendLine("Windows $([Environment]::OSVersion.Version)").AppendLine("Launcher: $($script:Base)")
+    $null=$o.AppendLine('Hazey Standalone Loader 0.2').AppendLine("Windows $([Environment]::OSVersion.Version)").AppendLine("Launcher: $($script:Base)")
     foreach($c in $script:Cars) {
         $null=$o.AppendLine("Car: $($c.Id) | $($c.Name) | $($c.Version) | $(if($c.On){'on'}else{'off'}) $($c.Broken)")
     }

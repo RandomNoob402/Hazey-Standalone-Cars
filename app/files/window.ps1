@@ -272,6 +272,12 @@ function Draw {
             RunCheck
         })
     }
+    elseif($n -and $script:Last) {
+        $b=@('Last time the cars did not get into the game',"$($script:Last)`nStill stuck? Copy the report and send it to me.",'Copy report',{
+            [Windows.Clipboard]::SetText((Report))
+            Toast 'Report copied. Paste it in your message.'
+        })
+    }
     elseif($script:Notes) {
         $b=@('A zip in the "cars" folder was skipped',($script:Notes -join "`n"),'OK',{
             $script:Notes=@()
@@ -413,6 +419,8 @@ function Start-Up {
     Refresh
     ImportFolder
     Refresh
+    UpdateLoader
+    $script:Last=LastProblem
     RunCheck
 }
 
@@ -443,7 +451,7 @@ foreach($i in @('Copy report for help',{
 }),@('Pick game folder...',{
     Try-Do { PickGame }
 }),@('How do I spawn a car?',{
-    Ask 'Spawn a car' "VISE Menu: your car is in the list of add-on vehicles.`n`nMenyoo and other trainers: click `"Copy spawn code`" on the car and paste it where you type a vehicle.`n`nThe cars drive and sound like the car named on the card." 'Close' $null
+    Ask 'Spawn a car' "VISE Menu: your car is in the list of add-on vehicles.`n`nMenyoo: run the script hazey_ + the name of the car, in its list of scripts.`n`nOther trainers: click `"Copy spawn code`" on the car and paste it where you type a vehicle.`n`nThe cars drive and sound like the car named on the card." 'Close' $null
 }),@('Remove the loader...',{
     Ask 'Remove the loader?' 'This takes hazeyloader out of your launcher. Turn all cars off first. The cars stay in the mods folder, but they no longer load.' 'Remove loader' {
         RemoveLoader

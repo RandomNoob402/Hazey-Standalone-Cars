@@ -1,4 +1,4 @@
-HAZEY STANDALONE LOADER 0.1 (test version)
+HAZEY STANDALONE LOADER 0.2 (test version)
 Made by hazey
 
 Adds standalone cars to your launcher and turns them on and off. For PC, game version 1.0.2.1, offline / single player only.
@@ -11,7 +11,7 @@ HOW TO USE
 4. Pick your launcher folder: the one with larp.exe or vodka.exe in it. You only do this once.
 5. Drag a car zip into the window. You do not need to unzip it.
 6. Wait until the car says "On and ready to spawn", then start the game.
-7. Spawn it: in VISE Menu it is in the list of add-on vehicles. For Menyoo and other trainers, click "Copy spawn code".
+7. Spawn it: in VISE Menu it is in the list of add-on vehicles. In Menyoo, run the script hazey_ + the name of the car. For other trainers, click "Copy spawn code".
 
 You can also put car zips in the "cars" folder next to this app. They show up when you open it, turned off.
 
@@ -32,6 +32,7 @@ Only spawned it with a trainer? Then you can just turn it off.
 
 PROBLEMS?
 The app shows what is wrong and usually has a button to fix it.
+The car does not appear in the game? Close the game and open this app again: it tells you when the loader could not do its work, and why.
 Need help? Click "Help and tools", then "Copy report for help", and paste it in your message.
 
 IS IT SAFE?
@@ -52,7 +53,13 @@ Three files are programs, so Notepad cannot show them. Their full source code is
   files\engine\car_switch.dll   only the on/off switch of a car, it does nothing itself
 https://github.com/RandomNoob402/Hazey-Standalone-Cars
 
-Tested with LARP. Not tested with VODKA yet.
+NEW IN 0.2
+- Works together with other mods that change the same place in the game. In 0.1 the cars then stayed away without a message.
+- Works when a launcher gives the game another name in memory.
+- You get a message when the cars cannot be added, and why.
+- Menyoo gets a script for every car that is on.
+
+Tested with LARP. Players use it with VODKA; I cannot test that myself, so tell me if a car does not spawn there.
 
 CREDITS
 App by hazey. The loader is based on s21carloader by S21 (MIT licence, see LICENSES.txt).

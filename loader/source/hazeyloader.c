@@ -41,7 +41,10 @@ static Patch g_patches[MAX_PATCHES];
 static Part g_parts[MAX_PARTS];
 static int g_patch_count, g_count;
 static uint64_t g_first = UINT64_MAX, g_last;
-static ReadFn g_read;
+static ReadFn g_read;             /* ntdll's own NtReadFile */
+static ReadFn g_next[2];          /* what our hook calls: ntdll's, or another mod's hook that was there */
+static void **g_slot[2];          /* the import slots we sit in: the launcher's and kernelbase's */
+static DWORD g_inside = TLS_OUT_OF_INDEXES; /* set while another mod's hook runs, so two hooks cannot go round */
 static FILE *g_log;
 static CRITICAL_SECTION g_lock;
 static volatile LONG g_unsigned_ok, g_pending;
@@ -61,7 +64,29 @@ static void say(const char *fmt, ...) {
     LeaveCriticalSection(&g_lock);
 }
 
+/* ---- telling the player ---- */
+
+static DWORD WINAPI problem_window(LPVOID text) {
+    MessageBoxA(NULL, text, "hazeyloader", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST);
+    return 0;
+}
+
+/* Something that keeps the added cars out of the game: a line in the log, and once a message on the screen. */
+static void problem(const char *what) {
+    static volatile LONG shown;
+    static char text[900];
+    say("PROBLEM: %s", what);
+    if (InterlockedExchange(&shown, 1) || GetEnvironmentVariableW(L"HAZEYLOADER_QUIET", NULL, 0)) return;
+    snprintf(text, sizeof text, "The add-on cars will not be in the game this time.\n\n%s\n\n"
+             "The game itself works as usual. More is in mods\\hazeyloader\\hazeyloader.log: "
+             "send that file along when you ask for help.", what);
+    HANDLE t = CreateThread(NULL, 0, problem_window, text, 0, NULL);
+    if (t) CloseHandle(t);
+}
+
 /* ---- the swap ---- */
+
+static int signature_check_off(void);
 
 static int holds_original(HANDLE own, const Part *r) {
     uint8_t *now = malloc(r->old_length);
@@ -86,14 +111,23 @@ static int usable(HANDLE file, Patch *p) {
     EnterCriticalSection(&g_lock);
     if (!p->state) {
         const char *why = NULL;
-        if ((p->flags & NEEDS_UNSIGNED) && !g_unsigned_ok) why = "the signature check is still on";
+        /* tried again here, and looked at again: the game may have been mapped in a way that was not noticed, and
+         * another mod may have changed the same place since */
+        if ((p->flags & NEEDS_UNSIGNED) && !signature_check_off()) why = "the signature check is still on";
         HANDLE own = why ? INVALID_HANDLE_VALUE : ReOpenFile(file, GENERIC_READ, FILE_SHARE_READ, 0);
         if (!why && own == INVALID_HANDLE_VALUE) why = "the archive cannot be checked";
         for (int i = p->first; !why && i < p->first + p->count; i++)
             if (!holds_original(own, &g_parts[i])) why = "not the expected bytes (other game version?)";
         if (own != INVALID_HANDLE_VALUE) CloseHandle(own);
         InterlockedExchange(&p->state, why ? 2 : 1);
-        if (why) say("%ls: %s, the original stays", p->name, why);
+        if (why) {
+            say("%ls: %s, the original stays", p->name, why);
+            if (wcsncmp(p->name, L"s21_", 4) == 0)
+                problem(why[0] == 't' && why[4] == 's' ? "Another mod changed the place in the game that this loader needs. Take the other "
+                        "mods out of the mods folder one by one to find it." : why[0] == 'n' ?
+                        "The game's files are not the ones of version 1.0.2.1 as they were installed. Another car mod or "
+                        "installer may have changed them." : "A game file could not be read.");
+        }
         else say("%ls: archive checked, in use", p->name);
     }
     LeaveCriticalSection(&g_lock);
@@ -128,11 +162,28 @@ static void swap(HANDLE file, uint8_t *buffer, uint64_t at, uint64_t got) {
     }
 }
 
-static NTSTATUS NTAPI read_hook(HANDLE file, HANDLE event, PIO_APC_ROUTINE apc, PVOID ctx, PIO_STATUS_BLOCK io,
-                                PVOID buffer, ULONG length, PLARGE_INTEGER offset, PULONG key) {
+/* the read itself, through the hook of another mod when there is one: its files keep working too */
+static NTSTATUS read_on(int which, HANDLE file, HANDLE event, PIO_APC_ROUTINE apc, PVOID ctx, PIO_STATUS_BLOCK io,
+                        PVOID buffer, ULONG length, PLARGE_INTEGER offset, PULONG key) {
+    ReadFn next = g_next[which];
+    if (next == g_read) return g_read(file, event, apc, ctx, io, buffer, length, offset, key);
+    TlsSetValue(g_inside, (void *)1);
+    NTSTATUS status = next(file, event, apc, ctx, io, buffer, length, offset, key);
+    DWORD error = GetLastError();
+    TlsSetValue(g_inside, NULL);
+    SetLastError(error);
+    return status;
+}
+
+static NTSTATUS read_with_cars(int which, HANDLE file, HANDLE event, PIO_APC_ROUTINE apc, PVOID ctx, PIO_STATUS_BLOCK io,
+                               PVOID buffer, ULONG length, PLARGE_INTEGER offset, PULONG key) {
+    DWORD before = GetLastError(); /* TlsGetValue clears it */
+    int inside = TlsGetValue(g_inside) != NULL;
+    SetLastError(before);
+    if (inside) return g_read(file, event, apc, ctx, io, buffer, length, offset, key);
     /* copied before the call: the caller may reuse it. Without one, the file's own position is used */
     int64_t at = offset ? offset->QuadPart : -1;
-    NTSTATUS status = g_read(file, event, apc, ctx, io, buffer, length, offset, key);
+    NTSTATUS status = read_on(which, file, event, apc, ctx, io, buffer, length, offset, key);
     if (status == 0x103 && at >= 0 && (uint64_t)at < g_last && (uint64_t)at + length > g_first) {
         LARGE_INTEGER size; /* still under way: its bytes cannot be swapped here */
         DWORD error = GetLastError();
@@ -153,6 +204,16 @@ static NTSTATUS NTAPI read_hook(HANDLE file, HANDLE event, PIO_APC_ROUTINE apc, 
     SetLastError(error);
     return status;
 }
+
+static NTSTATUS NTAPI read_hook_launcher(HANDLE file, HANDLE event, PIO_APC_ROUTINE apc, PVOID ctx, PIO_STATUS_BLOCK io,
+                                         PVOID buffer, ULONG length, PLARGE_INTEGER offset, PULONG key) {
+    return read_with_cars(0, file, event, apc, ctx, io, buffer, length, offset, key);
+}
+static NTSTATUS NTAPI read_hook_windows(HANDLE file, HANDLE event, PIO_APC_ROUTINE apc, PVOID ctx, PIO_STATUS_BLOCK io,
+                                        PVOID buffer, ULONG length, PLARGE_INTEGER offset, PULONG key) {
+    return read_with_cars(1, file, event, apc, ctx, io, buffer, length, offset, key);
+}
+static const ReadFn k_hook[2] = {read_hook_launcher, read_hook_windows};
 
 /* ---- the patch files ---- */
 
@@ -233,39 +294,87 @@ static void load_patch(const wchar_t *path, const wchar_t *name) {
 
 /* ---- the signature check ---- */
 
-/* mov al,[rdx+8]; test al,1; sete dl; jmp: "check this archive's signature?" (vicerpf, vicerpf_mods.cpp) */
-static const uint8_t k_check[] = {0x8A, 0x42, 0x08, 0xA8, 0x01, 0x0F, 0x94, 0xC2, 0xE9};
+/* mov al,[rdx+8]; test al,1; sete dl; jmp: "check this archive's signature?" (vicerpf, vicerpf_mods.cpp).
+ * The three bytes of "sete dl" are what this loader, and others like it, change. Whoever comes first does it, so the
+ * place is known by the bytes around them, and "already off" is as good as doing it. */
+enum { TIJD = 0x6AF783D4, GROOTTE = 184995840, CHECK_AT = 0x8EC200, CHECK_GOES_TO = 0x8EC210 }; /* game 1.0.2.1 */
+static const uint8_t k_check[9] = {0x8A, 0x42, 0x08, 0xA8, 0x01, 0x0F, 0x94, 0xC2, 0xE9};
+static uint8_t *volatile g_game;  /* the game, once it is mapped */
+static uint8_t *volatile g_check; /* the place, once it is found */
+static uint8_t *vind_spel(void);
 
-static void signature_check_off(uint8_t *base) {
+static int is_known_game(const uint8_t *b) {
+    const uint8_t *pe = b + *(const uint32_t *)(b + 60);
+    return *(const uint32_t *)(pe + 8) == TIJD && *(const uint32_t *)(pe + 80) == GROOTTE;
+}
+
+/* the ways to write "dl = 0" in three bytes */
+static int says_no(const uint8_t *p) {
+    if (p[0] >= 0x30 && p[0] <= 0x33 && p[1] == 0xD2 && p[2] == 0x90) return 1; /* xor dl,dl / xor edx,edx; nop */
+    if (p[0] == 0x90 && p[1] >= 0x30 && p[1] <= 0x33 && p[2] == 0xD2) return 1; /* nop; xor */
+    return p[0] == 0xB2 && p[1] == 0x00 && p[2] == 0x90;                         /* mov dl,0; nop */
+}
+static int is_check(const uint8_t *p) {
+    return memcmp(p, k_check, 5) == 0 && p[8] == 0xE9 && (memcmp(p + 5, k_check + 5, 3) == 0 || says_no(p + 5));
+}
+
+static uint8_t *find_check(uint8_t *base) {
     IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
     IMAGE_SECTION_HEADER *s = IMAGE_FIRST_SECTION(nt);
     uint8_t *found = NULL;
     int matches = 0;
+    if (is_known_game(base)) { /* there the place is known, also when another mod has put a jump at its start */
+        uint8_t *p = base + CHECK_AT;
+        int32_t to;
+        memcpy(&to, p + 9, 4);
+        if (p[8] == 0xE9 && p + 13 + to == base + CHECK_GOES_TO && (memcmp(p + 5, k_check + 5, 3) == 0 || says_no(p + 5))) {
+            if (memcmp(p, k_check, 5) != 0) say("signature check: another mod is at this place too (%02X at its start)", p[0]);
+            return p;
+        }
+        say("signature check: other bytes at game +0x%X: %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X", CHECK_AT,
+            p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12], p[13], p[14], p[15]);
+        return NULL;
+    }
     for (int i = 0; i < nt->FileHeader.NumberOfSections; i++) {
         if (!(s[i].Characteristics & IMAGE_SCN_MEM_EXECUTE) || s[i].Misc.VirtualSize < sizeof k_check) continue;
         uint8_t *p = base + s[i].VirtualAddress, *end = p + s[i].Misc.VirtualSize - sizeof k_check + 1;
         MEMORY_BASIC_INFORMATION mem;
         if (!VirtualQuery(p, &mem, sizeof mem) || mem.State != MEM_COMMIT) continue;
         while (p < end && (p = memchr(p, k_check[0], (size_t)(end - p)))) {
-            if (memcmp(p, k_check, sizeof k_check) == 0) found = p, matches++;
+            if (is_check(p)) found = p, matches++;
             p++;
         }
     }
-    if (matches != 1) {
-        say("signature check: found %d times in the game, left alone", matches);
-        return;
-    }
-    static const uint8_t no[3] = {0x30, 0xD2, 0x90}; /* xor dl,dl; nop: "no" */
-    DWORD old;
-    if (!VirtualProtect(found + 5, sizeof no, PAGE_EXECUTE_READWRITE, &old)) {
-        say("signature check: VirtualProtect failed (%lu)", GetLastError());
-        return;
-    }
-    memcpy(found + 5, no, sizeof no);
-    VirtualProtect(found + 5, sizeof no, old, &old);
-    FlushInstructionCache(GetCurrentProcess(), found + 5, sizeof no);
-    InterlockedExchange(&g_unsigned_ok, 1);
-    say("signature check off in memory (game +0x%llX)", (unsigned long long)(found - base));
+    if (matches == 1) return found;
+    say("signature check: found %d times in the game, left alone", matches);
+    return NULL;
+}
+
+/* 1 when the check is off, by us or by another mod. May be asked again at any time. */
+static int signature_check_off(void) {
+    int ok = 0;
+    EnterCriticalSection(&g_lock);
+    if (!g_game) g_game = vind_spel();
+    if (!g_game) say("signature check: the game is not found in memory");
+    if (g_game && !g_check) g_check = find_check(g_game);
+    uint8_t *p = g_check;
+    if (p && says_no(p + 5)) {
+        if (!g_unsigned_ok) say("signature check: already off, by another mod (game +0x%llX)", (unsigned long long)(p - g_game));
+        ok = 1;
+    } else if (p && memcmp(p + 5, k_check + 5, 3) == 0) {
+        static const uint8_t no[3] = {0x30, 0xD2, 0x90}; /* xor dl,dl; nop: "no" */
+        DWORD old;
+        if (VirtualProtect(p + 5, sizeof no, PAGE_EXECUTE_READWRITE, &old)) {
+            memcpy(p + 5, no, sizeof no);
+            VirtualProtect(p + 5, sizeof no, old, &old);
+            FlushInstructionCache(GetCurrentProcess(), p + 5, sizeof no);
+            say("signature check off in memory%s (game +0x%llX)", g_unsigned_ok ? ", again" : "", (unsigned long long)(p - g_game));
+            ok = 1;
+        } else say("signature check: VirtualProtect failed (%lu)", GetLastError());
+    } else if (p) say("signature check: changed by another mod to %02X %02X %02X", p[5], p[6], p[7]);
+    InterlockedExchange(&g_unsigned_ok, ok);
+    LeaveCriticalSection(&g_lock);
+    return ok;
 }
 
 /* ---- the game being mapped ---- */
@@ -277,12 +386,45 @@ typedef struct {
     ULONG size;
 } DllLoaded;
 
-/* a module of the program: if it is the game, as Larp maps it, it is prepared, once */
+/* The other mods in the log: which ones are there is the first question when something does not work. */
+static void list_mods(void) {
+    static HMODULE all[1024];
+    static char line[1500];
+    DWORD bytes = 0;
+    int at = 0;
+    if (!g_log || !K32EnumProcessModules(GetCurrentProcess(), all, sizeof all, &bytes)) return;
+    if (bytes > sizeof all) bytes = sizeof all;
+    for (DWORD i = 0; i < bytes / sizeof *all && at < (int)sizeof line - 100; i++) {
+        wchar_t path[MAX_PATH * 2];
+        DWORD n = GetModuleFileNameW(all[i], path, MAX_PATH * 2);
+        if (!n || n >= MAX_PATH * 2) continue;
+        wchar_t *name = wcsrchr(path, L'\\');
+        if (!name) continue;
+        *name++ = 0;
+        wchar_t *folder = wcsrchr(path, L'\\');
+        const wchar_t *dot = wcsrchr(name, L'.');
+        if (folder && (!_wcsicmp(folder + 1, L"mods") || !_wcsicmp(folder + 1, L"plugins") || (dot && !_wcsicmp(dot, L".asi"))))
+            at += snprintf(line + at, sizeof line - at, "%s%.60ls", at ? ", " : "", name);
+        if (at < 0) return;
+    }
+    say("mods loaded: %s", at ? line : "none seen");
+}
+
+static void stay_first(void);
+
+/* a module of the program: if it is the game, as the launchers map it, it is prepared, once */
 static void module_seen(const wchar_t *name, size_t length, void *base, ULONG size) {
     static volatile LONG done;
-    if (done || length < 11 || _wcsnicmp(name, L"larp-image-", 11) != 0 || size < (64u << 20)) return;
+    if (done || size < (64u << 20)) return;
+    int named = (length >= 11 && !_wcsnicmp(name, L"larp-image-", 11)) || (length >= 13 && !_wcsnicmp(name, L"darner-image-", 13)) ||
+                (length >= 14 && !_wcsnicmp(name, L"victory-image-", 14));
+    if (!named && !is_known_game(base)) return; /* a launcher may give it any name */
     if (InterlockedExchange(&done, 1)) return;
-    signature_check_off(base);
+    say("the game is mapped as %.*ls", (int)(length > 80 ? 80 : length), name);
+    g_game = base;
+    list_mods();
+    stay_first();
+    signature_check_off();
 }
 
 static VOID CALLBACK on_dll(ULONG reason, const DllLoaded *d, PVOID ctx) {
@@ -328,7 +470,7 @@ static void read_cars(const wchar_t *path) {
     fclose(f);
 }
 
-enum { TIJD = 0x6AF783D4, GROOTTE = 184995840, PLEK = 0xdef2c3, DOEL = 0xdef480 };
+enum { PLEK = 0xdef2c3, DOEL = 0xdef480 };
 typedef void *(*Zoek)(uint8_t *geluid, uint32_t reserve);
 static Zoek spel_zoek;
 static volatile LONG gemeld[MAX_CARS];
@@ -358,7 +500,10 @@ static uint8_t *vind_spel(void) {
             uint8_t *b = q.BaseAddress;
             if (b[0] == 'M' && b[1] == 'Z') {
                 uint32_t pe = *(uint32_t *)(b + 60);
-                if (pe < 0x300 && *(uint32_t *)(b + pe) == 0x4550 && *(uint32_t *)(b + pe + 8) == TIJD && *(uint32_t *)(b + pe + 80) == GROOTTE) return b;
+                if (pe < 0x300 && *(uint32_t *)(b + pe) == 0x4550 && *(uint32_t *)(b + pe + 8) == TIJD && *(uint32_t *)(b + pe + 80) == GROOTTE) {
+                    MEMORY_BASIC_INFORMATION c; /* the game that runs, not a copy of the file that something reads */
+                    if (VirtualQuery(b + CHECK_AT, &c, sizeof c) && c.State == MEM_COMMIT && (c.Protect & 0xF0)) return b;
+                }
             }
         }
         uint8_t *v = (uint8_t *)q.BaseAddress + q.RegionSize; if (v <= p) break; p = v;
@@ -424,7 +569,7 @@ static DWORD WINAPI werk(void *x) {
 /* ---- startup ---- */
 
 /* Puts read_hook in `module`'s import table in place of ntdll's NtReadFile. */
-static int watch_reads(HMODULE module) {
+static int watch_reads(int which, HMODULE module) {
     uint8_t *base = (uint8_t *)module;
     if (!base) return 0;
     IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
@@ -441,11 +586,46 @@ static int watch_reads(HMODULE module) {
             DWORD old;
             void **slot = (void **)&slots->u1.Function;
             if (!VirtualProtect(slot, sizeof *slot, PAGE_READWRITE, &old)) return 0;
-            InterlockedExchangePointer(slot, (void *)read_hook);
+            g_next[which] = *slot && *slot != (void *)k_hook[which] ? (ReadFn)*slot : g_read;
+            g_slot[which] = slot;
+            InterlockedExchangePointer(slot, (void *)k_hook[which]);
             VirtualProtect(slot, sizeof *slot, old, &old);
             return 1;
         }
     }
+    return 0;
+}
+
+/* A mod loaded after this one may have put its own hook over ours, and then no car reaches the game: ours goes in
+ * front again and calls the other one. */
+static void stay_first(void) {
+    static volatile LONG times;
+    for (int i = 0; i < 2; i++) {
+        void *now = g_slot[i] ? *g_slot[i] : NULL;
+        DWORD old;
+        if (!now || now == (void *)k_hook[i] || times >= 8) continue;
+        wchar_t path[MAX_PATH] = L"?"; /* asked before the lock: Windows has a lock of its own there */
+        HMODULE of;
+        if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, now, &of))
+            GetModuleFileNameW(of, path, MAX_PATH);
+        wchar_t *name = wcsrchr(path, L'\\');
+        int done = 0;
+        EnterCriticalSection(&g_lock);
+        if (*g_slot[i] == now && VirtualProtect(g_slot[i], sizeof(void *), PAGE_READWRITE, &old)) {
+            g_next[i] = (ReadFn)now;
+            InterlockedExchangePointer(g_slot[i], (void *)k_hook[i]);
+            VirtualProtect(g_slot[i], sizeof(void *), old, &old);
+            InterlockedIncrement(&times);
+            done = 1;
+        }
+        LeaveCriticalSection(&g_lock);
+        if (done) say("%ls reads the game's files too and had taken over: both are used now", name ? name + 1 : path);
+    }
+}
+
+static DWORD WINAPI keep_first(LPVOID x) {
+    (void)x;
+    for (int i = 0; i < 240; i++) { Sleep(250); stay_first(); } /* the first minute: later ones load with the game */
     return 0;
 }
 
@@ -545,6 +725,10 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID reserved) {
         if (t) CloseHandle(t);
     }
     HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+    g_read = (ReadFn)(void *)GetProcAddress(ntdll, "NtReadFile");
+    g_inside = TlsAlloc();
+    if (!g_read || g_inside == TLS_OUT_OF_INDEXES) return TRUE;
+    int streamed = watch_reads(0, GetModuleHandleW(NULL)), tables = watch_reads(1, GetModuleHandleW(L"kernelbase.dll"));
     uint32_t flags = 0;
     for (int i = 0; i < g_patch_count; i++) flags |= g_patches[i].flags;
     if (flags & NEEDS_UNSIGNED) {
@@ -554,9 +738,11 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID reserved) {
         if (!reg || reg(0, on_dll, NULL, &cookie) != 0) say("the game's loading cannot be followed");
         game_already_there();
     }
-    g_read = (ReadFn)(void *)GetProcAddress(ntdll, "NtReadFile");
-    if (!g_read) return TRUE;
-    int streamed = watch_reads(GetModuleHandleW(NULL)), tables = watch_reads(GetModuleHandleW(L"kernelbase.dll"));
     say("ready (streamed reads: %s, table reads: %s)", streamed ? "yes" : "NO", tables ? "yes" : "NO");
+    if (!streamed && !tables) problem("Windows did not let the loader follow how the game reads its files.");
+    HMODULE stay2;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, (LPCWSTR)(void *)DllMain, &stay2);
+    HANDLE keep = CreateThread(NULL, 0, keep_first, NULL, 0, NULL);
+    if (keep) CloseHandle(keep);
     return TRUE;
 }
