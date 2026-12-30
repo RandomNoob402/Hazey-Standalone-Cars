@@ -10,7 +10,7 @@ Looking for my cars that replace a car from the game? Those are at [Hazey Car Lo
 
 An app that adds my standalone cars and turns them on and off.
 
-**[Download Hazey Standalone Loader 0.5 (test version, 1 MB)](https://github.com/RandomNoob402/Hazey-Standalone-Cars/raw/main/Hazey%20Standalone%20Loader%20%28by%20hazey%29.zip)**
+**[Download Hazey Standalone Loader 0.6 (test version, 1 MB)](https://github.com/RandomNoob402/Hazey-Standalone-Cars/raw/main/Hazey%20Standalone%20Loader%20%28by%20hazey%29.zip)**
 
 1. Unzip it and open `Hazey Standalone Loader.cmd`
 2. Pick your launcher folder, the one with `larp.exe` or `vodka.exe` in it

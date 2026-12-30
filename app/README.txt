@@ -1,4 +1,4 @@
-HAZEY STANDALONE LOADER 0.5 (test version)
+HAZEY STANDALONE LOADER 0.6 (test version)
 Made by hazey
 
 Adds standalone cars to your launcher and turns them on and off. For PC, game version 1.0.2.1, offline / single player only.
@@ -52,6 +52,10 @@ Three files are programs, so Notepad cannot show them. Their full source code is
   files\engine\hazeybuild.exe   prepares the cars for the game
   files\engine\car_switch.dll   only the on/off switch of a car, it does nothing itself
 https://github.com/RandomNoob402/Hazey-Standalone-Cars
+
+NEW IN 0.6
+- Cars of other makers were refused with "This car is not complete" while nothing was missing. They can be added now.
+- A car you installed by hand keeps the .dll of its maker when you turn it off and on.
 
 NEW IN 0.5
 - Made for Larp More Better 0.9 too. That launcher runs and reads the game in another way, so the cars did not spawn there

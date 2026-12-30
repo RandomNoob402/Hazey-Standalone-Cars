@@ -1,4 +1,4 @@
-# Hazey Standalone Loader 0.5, made by hazey. Adds standalone cars to your launcher and turns them on and off.
+# Hazey Standalone Loader 0.6, made by hazey. Adds standalone cars to your launcher and turns them on and off.
 # It never changes the files of the game. It only works in the "mods" folder of your launcher:
 #   mods\<car>\ and mods\<car>.dll        one car (the .dll is only the on/off switch, it does nothing itself)
 #   mods\hazeyloader.dll, mods\hazeyloader\   the loader that brings the cars into the game, in memory
@@ -311,9 +311,11 @@ function TurnOn($id) {
     }
     PutLoader
     $f=Join-Path $script:Mods "$($c.Id).dll"
-    if(Exists $f){ [IO.File]::Delete($f) }
-    [IO.File]::WriteAllBytes($f,(OwnFile 'car_switch.dll'))
-    if(Exists "$f.disabled"){ [IO.File]::Delete("$f.disabled") }
+    # a .dll that is there already stays: a maker's own one can do more than switch the car on
+    if(!(Exists $f)) {
+        if(Exists "$f.disabled"){ [IO.File]::Move("$f.disabled",$f) }
+        else{ [IO.File]::WriteAllBytes($f,(OwnFile 'car_switch.dll')) }
+    }
     try{ MenyooScript $c.Id $true } catch{}
     Refresh
 }
@@ -410,8 +412,10 @@ function AddCar($src) {
             $base=$f.Path.Substring(0,$f.Path.Length-'s21car.json'.Length)
             $j=ReadJson ([Text.Encoding]::UTF8.GetString((& $read $f)).TrimStart([char]0xFEFF))
             $id=$j.name
+            # what the car itself asks for comes along too, whatever kind of file it is, but never a program
+            $asked=@(Needed $j | Where-Object { $_ -notmatch '\.(exe|dll|asi|com|scr|msi|cmd|bat|ps1|vbs|js|lua|luau|lnk)$' })
             $own=@($l | Where-Object {
-                $_.Path.StartsWith($base) -and $_.Path.Substring($base.Length) -notmatch '/' -and $_.Path -match '\.(json|zft|zdr|s21\w+|txt|jpg)$'
+                $_.Path.StartsWith($base) -and $_.Path.Substring($base.Length) -notmatch '/' -and ($_.Path -match '\.(json|zft|zdr|s21\w+|txt|jpg)$' -or $_.Path.Substring($base.Length) -in $asked)
             })
             $names=@($own | ForEach-Object { $_.Path.Substring($base.Length) })
             foreach($n in $names) {
@@ -584,7 +588,7 @@ function SetGame($p) {
 function Report {
     # text to send along with a question; the name of the Windows user is taken out
     $o=New-Object Text.StringBuilder
-    $null=$o.AppendLine('Hazey Standalone Loader 0.5').AppendLine("Windows $([Environment]::OSVersion.Version)").AppendLine("Launcher: $($script:Base)")
+    $null=$o.AppendLine('Hazey Standalone Loader 0.6').AppendLine("Windows $([Environment]::OSVersion.Version)").AppendLine("Launcher: $($script:Base)")
     foreach($c in $script:Cars) {
         $null=$o.AppendLine("Car: $($c.Id) | $($c.Name) | $($c.Version) | $(if($c.On){'on'}else{'off'}) $($c.Broken)")
     }
