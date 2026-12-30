@@ -4,6 +4,21 @@ Extra cars for PC, game version 1.0.2.1. They do not replace a car, and no game 
 
 Looking for my cars that replace a car from the game? Those are at [Hazey Car Loader](https://github.com/RandomNoob402/Hazey-Car-Loader).
 
+![Hazey Standalone Loader](screenshot.png)
+
+## Hazey Standalone Loader
+
+An app that adds my standalone cars and turns them on and off.
+
+**[Download Hazey Standalone Loader 0.1 (test version, 1 MB)](https://github.com/RandomNoob402/Hazey-Standalone-Cars/raw/main/Hazey%20Standalone%20Loader%20%28by%20hazey%29.zip)**
+
+1. Unzip it and open `Hazey Standalone Loader.cmd`
+2. Pick your launcher folder, the one with `larp.exe` or `vodka.exe` in it
+3. Drag a car zip into the window
+4. Wait until it says "On and ready to spawn", then start the game
+
+It also finds cars you installed by hand. More help is in the [README](app/README.txt).
+
 ## Cars
 
 | Car | Version | Drives and sounds like | Spawn code | Download |
@@ -18,7 +33,7 @@ You can use both cars together. The loader is already inside each car.
 - LARP or VODKA (a launcher that loads .dll mods from its `mods` folder). Tested in LARP, not yet in VODKA
 - A trainer that can spawn a car, for example VISE Menu or Menyoo
 
-## How to use
+## Install a car without the app
 
 1. Close the game and make a copy of your save
 2. Unzip the car and put its `mods` folder in the folder of your launcher. Already have another car of mine? Put it on top and let Windows replace the loader files
@@ -35,12 +50,26 @@ Only want the loader, for example for cars made for s21carloader? [Download the 
 - It has a .dll and an .exe (`hazeybuild.exe`). A virus scanner can warn about mod loaders.
 - Do not use it together with s21carloader or LNcarLoader. Remove their loader .dll, your cars can stay.
 
+## Read the code
+
+Nothing is hidden. All code is on this page:
+
+| What | Where |
+|---|---|
+| All work on files: adding, on, off, removing | [app/files/loader.ps1](app/files/loader.ps1) |
+| The window and the buttons | [app/files/window.ps1](app/files/window.ps1), [window.xaml](app/files/window.xaml), [card.xaml](app/files/card.xaml) |
+| `hazeyloader.dll`: adds the cars to the game, in memory | [loader/source/hazeyloader.c](loader/source/hazeyloader.c) |
+| `car_switch.dll`: the on/off switch of a car, does nothing itself | [loader/source/car_switch.c](loader/source/car_switch.c) |
+| `hazeybuild.exe`: prepares the cars for the game | [loader/source/builder](loader/source/builder) |
+
+The app files are plain text: you can open the same files with Notepad after you download the app. How to build the three programs yourself is in [loader/source/BUILD.txt](loader/source/BUILD.txt).
+
 ## Problems?
 
 Open an issue and tell me:
 - what happens exactly, with a screenshot
 - which car, which launcher and which trainer
-- add `mods\hazeyloader\build.txt` and `mods\hazeyloader\hazeyloader.log`
+- in the app: click "Help and tools", then "Copy report for help", and paste it. Without the app: add `mods\hazeyloader\build.txt` and `mods\hazeyloader\hazeyloader.log`
 
 ## Credits
 

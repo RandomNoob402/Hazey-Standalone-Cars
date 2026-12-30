@@ -1,0 +1,19 @@
+BUILD THE THREE PROGRAMS YOURSELF
+
+hazeyloader.dll and car_switch.dll (gcc from MSYS2, mingw64), in this folder:
+  gcc -O2 -Wall -Wextra -shared -static -s -o hazeyloader.dll hazeyloader.c -luser32 -lpsapi
+  gcc -O2 -shared -s -o car_switch.dll car_switch.c
+
+hazeybuild.exe (Rust 1.100.1, MSVC), in the folder builder:
+  cargo build --release --locked
+  The result is target\release\s21build.exe. Rename it to hazeybuild.exe.
+
+IS IT THE SAME AS THE DOWNLOAD?
+I built them again from this source with the same tools. They were the same as the files in the app, except for the build time and build number
+that the compiler puts in (2 bytes in each .dll, 22 bytes in the .exe).
+Your own build can differ a little more: the output name, the folder and the version of the compiler also end up in the file.
+
+SHA-256 OF THE FILES IN THE APP
+0999a1a8bc694acc93c1a418687c539eaaab5e465068911caec60de445a67109  car_switch.dll
+f671e761698a3cd7e4b830c13ef37c3164f1aefb0b816995d5ebb033c5023d47  hazeybuild.exe
+846a73d04a916c39ff74487800b1a7be682f7bb040af51b5123d09c5b9b444af  hazeyloader.dll

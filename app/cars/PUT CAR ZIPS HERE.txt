@@ -1,0 +1,1 @@
+Put car zips here. You do not need to unzip them. Then open "Hazey Standalone Loader.cmd".
