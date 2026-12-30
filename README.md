@@ -50,6 +50,10 @@ Only want the loader, for example for cars made for s21carloader? [Download the 
 - It has a .dll and an .exe (`hazeybuild.exe`). A virus scanner can warn about mod loaders.
 - Do not use it together with s21carloader or LNcarLoader. Remove their loader .dll, your cars can stay.
 
+## Make your own car
+
+Do you make cars? [Read how to make a standalone car](Making%20a%20standalone%20car.md) that works with this loader.
+
 ## Read the code
 
 Nothing is hidden. All code is on this page:
