@@ -1,8 +1,15 @@
-HAZEY STANDALONE LOADER 0.6 (test version)
+﻿HAZEY STANDALONE LOADER 0.7 (test version)
 Made by hazey
 
 Adds standalone cars to your launcher and turns them on and off. For PC, game version 1.0.2.1, offline / single player only.
 Standalone cars do not replace a car, and the files of the game are not changed.
+
+CUSTOM SOUND
+Use LARP AMD 1.0.2.1 with the tested VISE 0.7.1 in bin-test. Re-import the S65 standalone ZIP once if it was added with an older loader. No manual SOUND installation needed. Move any manually installed S65W222Gear.asi and S65W222_V12.luau aside first.
+Only cars with a complete sound pack get an active checkbox. Sound starts on for compatible cars. Uncheck Custom sound for stock audio. Turning off or removing a car unloads its custom files. A car without VISE still works with stock sound. Close the game first and back up mods and bin-test.
+
+FOR CAR MAKERS
+Include one car per ZIP. Place idle.wav, low.wav, mid.wav and high.wav together in SOUND/ beside mods/. Subfolders are supported. Optional shift set: dsg1.wav, dsg2.wav, down1.wav and down2.wav. Use mono PCM 16-bit 48000 Hz WAV with a standard 44-byte header. Maximum 20 seconds per loop and 200 ms per shift. Optional rpm.txt next to the WAVs: 850,2100,3500,5300,5550 (four loop speeds and reference RPM, increasing). Set model in s21car.json to the 16-digit hex model hash. Only the supplied HazeyGear.asi and loader-generated Luau are used. Custom programs inside the ZIP are ignored.
 
 HOW TO USE
 1. Unzip this app somewhere, for example on your desktop. It comes without cars.
@@ -36,9 +43,9 @@ The car does not appear in the game? Close the game and open this app again: it 
 Need help? Click "Help and tools", then "Copy report for help", and paste it in your message.
 
 IS IT SAFE?
-- It only works in the "mods" folder of your launcher, and it remembers your folder in its own folder.
+- It works in mods and, for custom audio, bin-test, and it remembers your folder in its own folder.
 - It does not use the internet. "Read the code on GitHub" only opens that page in your browser.
-- From a car zip it only takes the car data, never a program.
+- Only car data and validated WAV packs are imported. Programs from car ZIPs are ignored.
 - A virus scanner can warn about mod loaders, because they change the game in memory.
 
 READ THE CODE YOURSELF
@@ -47,11 +54,15 @@ Open these files with Notepad. Above every part it says what it does.
   files\loader.ps1              all work on files: adding, on, off, removing
   files\window.ps1              the window and the buttons
   files\window.xaml, card.xaml  what the window looks like
-Three files are programs, so Notepad cannot show them. Their full source code is on GitHub:
+The optional custom shift player is files\engine\HazeyGear.asi. It is specific to the offline game build 1.0.2.1.
+The original three loader components have source code on GitHub:
   files\engine\hazeyloader.dll  adds the cars to the game, in memory
   files\engine\hazeybuild.exe   prepares the cars for the game
   files\engine\car_switch.dll   only the on/off switch of a car, it does nothing itself
 https://github.com/RandomNoob402/Hazey-Standalone-Cars
+
+NEW IN 0.7
+Custom sound checkbox for cars with WAV packs. Tested with the S65 standalone ZIP and simulated shifts. In-game verification pending.
 
 NEW IN 0.6
 - Cars of other makers were refused with "This car is not complete" while nothing was missing. They can be added now.

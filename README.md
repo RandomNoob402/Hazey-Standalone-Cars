@@ -10,7 +10,7 @@ Looking for my cars that replace a car from the game? Those are at [Hazey Car Lo
 
 An app that adds my standalone cars and turns them on and off.
 
-**[Download Hazey Standalone Loader 0.6 (test version, 1 MB)](https://github.com/RandomNoob402/Hazey-Standalone-Cars/raw/main/Hazey%20Standalone%20Loader%20%28by%20hazey%29.zip)**
+**[Download Hazey Standalone Loader 0.7 (test version, 1 MB)](https://github.com/RandomNoob402/Hazey-Standalone-Cars/raw/main/Hazey%20Standalone%20Loader%20%28by%20hazey%29.zip)**
 
 1. Unzip it and open `Hazey Standalone Loader.cmd`
 2. Pick your launcher folder, the one with `larp.exe` or `vodka.exe` in it
@@ -29,7 +29,16 @@ It also finds cars you installed by hand. More help is in the [README](app/READM
 
 All three cars passed a loader build together. Only the BMW packages include the loader.
 
-**S65 installation** — Import the ZIP with Hazey Standalone Loader. For the custom sound, merge the `scripts` and `plugins` folders inside `SOUND` into your active VISE folder (usually `bin-test`). The sound requires VISE with engine_bind and ASI support on LARP AMD 1.0.2.1. Without this step the car uses Schafter audio.
+### Custom sound in 0.7
+
+Close the game and launcher. Back up your save, `mods` and `bin-test`. If you installed the standalone S65 audio manually, first move `scripts/S65W222_V12.luau` and `plugins/S65W222Gear.asi` out of `bin-test` to avoid hearing it twice.
+
+Drag the S65 ZIP into the 0.7 app, even if you imported it with an older version. Skip the manual SOUND step in the S65 ZIP. The app enables the included V12 and DSG sounds automatically on compatible setups.
+
+- Uncheck **Custom sound** on the car card to hear the donor engine. The app remembers your choice.
+- The checkbox stays grey for cars without a complete sound pack, cars that are off or setups without the supported VISE build.
+- Custom audio requires LARP AMD 1.0.2.1 and the verified VISE 0.7.1 build in `bin-test` with its audio library. The app ignores scripts and plugins from car ZIPs.
+- Tested with the S65 ZIP, multiple cars and simulated shifts. In-game audio testing is pending.
 
 This standalone S65 has not been road-tested in the game yet. See the included README for test notes and removal instructions.
 
@@ -68,12 +77,13 @@ Nothing is hidden. All code is on this page:
 | What | Where |
 |---|---|
 | All work on files: adding, on, off, removing | [app/files/loader.ps1](app/files/loader.ps1) |
+| Optional engine and gear sounds | [sound.ps1](app/files/sound.ps1), [HazeyGear.c](loader/source/HazeyGear.c) |
 | The window and the buttons | [app/files/window.ps1](app/files/window.ps1), [window.xaml](app/files/window.xaml), [card.xaml](app/files/card.xaml) |
 | `hazeyloader.dll`: adds the cars to the game, in memory | [loader/source/hazeyloader.c](loader/source/hazeyloader.c) |
 | `car_switch.dll`: the on/off switch of a car, does nothing itself | [loader/source/car_switch.c](loader/source/car_switch.c) |
 | `hazeybuild.exe`: prepares the cars for the game | [loader/source/builder](loader/source/builder) |
 
-The app files are plain text: you can open the same files with Notepad after you download the app. How to build the three programs yourself is in [loader/source/BUILD.txt](loader/source/BUILD.txt).
+The app scripts can be opened in Notepad. Build instructions for the compiled components are in [loader/source/BUILD.txt](loader/source/BUILD.txt).
 
 ## Problems?
 

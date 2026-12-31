@@ -1,4 +1,4 @@
-# The window of Hazey Standalone Loader. What it looks like is in window.xaml and card.xaml, all work on files is done in loader.ps1.
+﻿# The window of Hazey Standalone Loader. What it looks like is in window.xaml and card.xaml, all work on files is done in loader.ps1.
 Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Windows.Forms
 
 # Reads the look of the window from a file.
@@ -153,13 +153,13 @@ function Picture($f) {
 function NewCard($c) {
     $e=Xaml 'card.xaml'
     $o=@{Root=$e;Off=$false}
-    foreach($n in 'Photo','NoPhoto','Name','Sub','Switch','State','Copy','Menu') {
+    foreach($n in 'Photo','NoPhoto','Name','Sub','Switch','State','Copy','Menu','Audio') {
         $o[$n]=$e.FindName($n)
     }
     $o.Switch.Style=Color 'Switch'
     $o.Copy.Style=Color 'Small'
     $o.Menu.Style=Color 'Small'
-    foreach($n in 'Switch','Copy','Menu'){ $o[$n].Tag=$c.Id }
+    foreach($n in 'Switch','Copy','Menu','Audio'){ $o[$n].Tag=$c.Id }
     if($c.Picture) {
         try{ $o.Photo.Background=Picture $c.Picture } catch{ Show $o.NoPhoto $true }
     } else{ Show $o.NoPhoto $true }
@@ -168,6 +168,11 @@ function NewCard($c) {
     })
     $o.Switch.Add_Unchecked({
         if(!$script:Drawing){ Toggle $this.Tag $false }
+    })
+    $o.Audio.Add_Click({
+        $script:AudioPick=$this.Tag
+        $script:AudioValue=[bool]$this.IsChecked
+        Try-Do {ChooseAudio $script:AudioPick $script:AudioValue}
     })
     $o.Copy.Add_Click({
         $x=GetCar $this.Tag
@@ -204,6 +209,7 @@ function NewCard($c) {
 
 # Puts the current state in the window: texts, colours, and the one message that matters most.
 function Draw {
+    $script:ViseIssue=if($script:Base -and ($script:Cars|Where-Object HasAudio)){ViseProblem}else{''}
     $n=@($script:Cars | Where-Object On).Count
     $busy=[bool]$script:Check
     $r=$script:Result
@@ -229,6 +235,11 @@ function Draw {
         })) | Where-Object { $_ }) -join '  |  '
         $script:Drawing=$true
         $o.Switch.IsChecked=$c.On
+        $o.Audio.IsChecked=$c.AudioOn
+        $o.Audio.IsEnabled=!$lock -and $c.On -and ($c.AudioOn -or ($c.HasAudio -and !$c.Broken -and !$script:ViseIssue))
+        $o.Audio.ToolTip=$c.AudioNote
+        $o.Audio.Opacity=if($o.Audio.IsEnabled){1.0}else{0.52}
+        $o.Audio.Content=if(!$c.HasAudio){'Custom sound (not included)'}elseif(!$c.On){'Custom sound (car off)'}elseif($script:ViseIssue){'Custom sound (check VISE)'}else{'Custom sound'}
         $script:Drawing=$false
         $o.Switch.IsEnabled=!$lock -and (!$c.Broken -or $c.On)
         [Windows.Automation.AutomationProperties]::SetName($o.Switch,"$($c.Name), on or off")
@@ -451,7 +462,7 @@ foreach($i in @('Copy report for help',{
 }),@('Pick game folder...',{
     Try-Do { PickGame }
 }),@('How do I spawn a car?',{
-    Ask 'Spawn a car' "VISE Menu: the vehicle spawner has a block INSTALLED ADD-ONS at the top. Not there? Click Refresh Installed Add-ons.`n`nViceMenu (ViceHook 0.35 or newer): Spawn, Vehicles, Add-on cars.`n`nMenyoo: run the script hazey_ + the name of the car, in its list of scripts.`n`nOther trainers: click `"Copy spawn code`" on the car and paste it where you type a vehicle.`n`nThe cars drive and sound like the car named on the card." 'Close' $null
+    Ask 'Spawn a car' "VISE Menu: the vehicle spawner has a block INSTALLED ADD-ONS at the top. Not there? Click Refresh Installed Add-ons.`n`nViceMenu (ViceHook 0.35 or newer): Spawn, Vehicles, Add-on cars.`n`nMenyoo: run the script hazey_ + the name of the car, in its list of scripts.`n`nOther trainers: click `"Copy spawn code`" on the car and paste it where you type a vehicle.`n`nCars use the donor sound unless Custom sound is checked." 'Close' $null
 }),@('Remove the loader...',{
     Ask 'Remove the loader?' 'This takes hazeyloader out of your launcher. Turn all cars off first. The cars stay in the mods folder, but they no longer load.' 'Remove loader' {
         RemoveLoader

@@ -1,16 +1,18 @@
-# Hazey Standalone Loader 0.6, made by hazey. Adds standalone cars to your launcher and turns them on and off.
-# It never changes the files of the game. It only works in the "mods" folder of your launcher:
+﻿# Hazey Standalone Loader 0.7, made by hazey. Adds standalone cars to your launcher and turns them on and off.
+# It never changes the files of the game. Car files go into mods. Optional audio goes into bin-test.
 #   mods\<car>\ and mods\<car>.dll        one car (the .dll is only the on/off switch, it does nothing itself)
 #   mods\hazeyloader.dll, mods\hazeyloader\   the loader that brings the cars into the game, in memory
 # It remembers your launcher folder in settings.txt next to this script. It does not use the internet. (One menu item opens the GitHub page in your browser, only when you click it.)
-param([ValidateSet('Window','List','On','Off','Add','Remove','Check','Report','RemoveLoader','OtherOff')][string]$Do='Window',[string]$Launcher='',[string]$Car='',[string]$File='',[string]$Picture='',[string]$Scene='')
+param([ValidateSet('Window','List','On','Off','Add','Remove','Check','Report','RemoveLoader','OtherOff','SoundOn','SoundOff')][string]$Do='Window',[string]$Launcher='',[string]$Car='',[string]$File='',[string]$Picture='',[string]$Scene='')
 $ErrorActionPreference='Stop'
 $here=$PSScriptRoot
 $top=Split-Path $here -Parent
 $note=Join-Path $here 'settings.txt'
 $engine=Join-Path $here 'engine'
 Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem,Microsoft.VisualBasic
+. (Join-Path $here 'sound.ps1')
 $engineHash=@{
+    'HazeyGear.asi'='f7f45ec9d10d76ae4da0e46337432e26aab629dd518efd30adc6b91a47054c4a'
     'hazeyloader.dll'='d5ab466155392f141f2b1d2556ea053d7adc0ede2b5024ba70207dcadbc16ba0'
     'hazeybuild.exe'='f671e761698a3cd7e4b830c13ef37c3164f1aefb0b816995d5ebb033c5023d47'
     'car_switch.dll'='0999a1a8bc694acc93c1a418687c539eaaab5e465068911caec60de445a67109'
@@ -130,6 +132,9 @@ function ReadCar($dir) {
         Broken=''
         Picture=$null
         Info=$null
+        HasAudio=$false
+        AudioOn=$false
+        AudioNote='This mod does not include custom sound.'
     }
     try {
         $j=ReadJson ([IO.File]::ReadAllText((Join-Path $dir 's21car.json')))
@@ -161,6 +166,14 @@ function ReadCar($dir) {
             }
         }
     } catch{ $c.Broken=$_.Exception.Message }
+    try{
+        $c.AudioOn=$c.Id -in (SoundIndex).ids
+        if(Exists (Join-Path $dir 'hazey-sound/rpm.txt')){
+            $c.HasAudio=[bool](PackInfo $c)
+            $c.AudioNote=ViseProblem
+            if(!$c.AudioNote){$c.AudioNote='Use the included RPM sounds. Uncheck to use the original engine.'}
+        }
+    }catch{$c.AudioNote=$_.Exception.Message}
     $c.On=Exists (Join-Path $script:Mods "$($c.Id).dll")
     $c.Picture=@((Join-Path $dir 'preview.jpg'),(KnownFile $c.Id 'preview.jpg')) | Where-Object {
         $_ -and (Exists $_)
@@ -318,12 +331,15 @@ function TurnOn($id) {
     }
     try{ MenyooScript $c.Id $true } catch{}
     Refresh
+    EnablePack $c.Id
+    Refresh
 }
 
 # Off = that .dll gets .disabled behind its name. The car itself stays.
 function TurnOff($id) {
     MustBeClosed
     $c=GetCar $id
+    SetAudio $c.Id $false
     try{ MenyooScript $c.Id $false } catch{}
     $f=Join-Path $script:Mods "$($c.Id).dll"
     if(Exists $f) {
@@ -449,19 +465,32 @@ function AddCar($src) {
                     [IO.File]::WriteAllText((Join-Path $new 'version.txt'),$matches[1])
                 }
             }
+            $hasSound=$false
+            if($found.Count -eq 1){
+                SavePack $l ($root+'SOUND/') $new $read $j.model
+                $hasSound=Exists (Join-Path $new 'hazey-sound/rpm.txt')
+            }
             $dir=Join-Path $script:Mods $id
             $was=Exists $dir
             $before=''
             if($was){ $before=(ReadCar $dir).Version }
             $old=Join-Path $script:Mods "hazeyloader\old-$id"
             if(Exists $old){ [IO.Directory]::Delete($old,$true) }
+            $active=$id -in (SoundIndex).ids
+            if($was -and $hasSound -and (Exists (Join-Path $dir 'hazey-sound/off'))){
+                [IO.File]::WriteAllText((Join-Path $new 'hazey-sound/off'),'off')
+            }
+            if($active){SetAudio $id $false}
             if($was){ [IO.Directory]::Move($dir,$old) }
             try{ [IO.Directory]::Move($new,$dir) } catch {
                 if($was){ [IO.Directory]::Move($old,$dir) }
+                if($active){SetAudio $id $true}
                 throw
             }
             if(Exists $old){ [IO.Directory]::Delete($old,$true) }
+            Refresh
             $now=ReadCar $dir
+            if($now.On -and $hasSound){EnablePack $id}
             $done+=[pscustomobject]@{
                 Id=$id
                 Name=$now.Name
@@ -588,7 +617,7 @@ function SetGame($p) {
 function Report {
     # text to send along with a question; the name of the Windows user is taken out
     $o=New-Object Text.StringBuilder
-    $null=$o.AppendLine('Hazey Standalone Loader 0.6').AppendLine("Windows $([Environment]::OSVersion.Version)").AppendLine("Launcher: $($script:Base)")
+    $null=$o.AppendLine('Hazey Standalone Loader 0.7').AppendLine("Windows $([Environment]::OSVersion.Version)").AppendLine("Launcher: $($script:Base)")
     foreach($c in $script:Cars) {
         $null=$o.AppendLine("Car: $($c.Id) | $($c.Name) | $($c.Version) | $(if($c.On){'on'}else{'off'}) $($c.Broken)")
     }
@@ -615,6 +644,8 @@ try {
     SetLauncher $Launcher $false
     Refresh
     switch($Do) {
+        'SoundOn'{ChooseAudio $Car $true}
+        'SoundOff'{ChooseAudio $Car $false}
         'On'{TurnOn $Car}
         'Off'{TurnOff $Car}
         'Add' {

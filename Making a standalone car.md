@@ -176,6 +176,18 @@ The last line has to start with `done in`. If something is wrong, it says which 
 
 If it does not work, look at `mods\hazeyloader\build.txt` and `mods\hazeyloader\hazeyloader.log`.
 
+### Optional custom sound in Hazey Standalone Loader 0.7
+
+Keep `sound` as the donor engine and set `model` to the 16-digit hexadecimal model hash. Package one car per ZIP. Put a `SOUND/` folder beside `mods/` with these files together in one directory.
+
+| Files | Requirements |
+|---|---|
+| `idle.wav`, `low.wav`, `mid.wav`, `high.wav` | All four loops, up to 20 seconds each |
+| `dsg1.wav`, `dsg2.wav`, `down1.wav`, `down2.wav` | Optional set of four shift sounds, up to 200 ms each |
+| `rpm.txt` | Optional. Defaults to `850,2100,3500,5300,5550`. Use four loop speeds followed by the reference RPM, all increasing, up to 25000. |
+
+Export mono 48 kHz 16-bit PCM WAV files with a standard 44-byte header. The app generates the engine script and uses its own shift player. Leave scripts and plugins out of the ZIP.
+
 ## 8. Share it
 
 ```
