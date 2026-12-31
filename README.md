@@ -25,8 +25,13 @@ It also finds cars you installed by hand. More help is in the [README](app/READM
 |---|---|---|---|---|
 | BMW M3 CS Touring | 0.6 (test version) | Jugular | `0x09B2D002D0E18DE2` | [Download (7 MB)](https://github.com/RandomNoob402/Hazey-Standalone-Cars/raw/main/cars/BMW%20M3%20CS%20Touring%20ADD-ON%200.6%20%28by%20hazey%29.zip) |
 | BMW M5 Touring (G99) | 0.5 (test version) | Jugular | `0x237FB1DF01D48B3F` | [Download (7 MB)](https://github.com/RandomNoob402/Hazey-Standalone-Cars/raw/main/cars/BMW%20M5%20Touring%20ADD-ON%200.5%20%28by%20hazey%29.zip) |
+| Mercedes-AMG S65 W222 | 1.0 (test version) | Schafter V12 with optional V12 + DSG sound 3.1 | `0x333933EF5F5740D8` | [Download (9 MB)](https://github.com/RandomNoob402/Hazey-Standalone-Cars/raw/main/cars/Mercedes-AMG%20S65%20W222%20-%20STANDALONE%20MET%20SOUND%203.1%20%28by%20hazey%29.zip) |
 
-You can use both cars together. The loader is already inside each car.
+All three cars passed a loader build together. Only the BMW packages include the loader.
+
+**S65 installation** — Import the ZIP with Hazey Standalone Loader. For the custom sound, merge the `scripts` and `plugins` folders inside `SOUND` into your active VISE folder (usually `bin-test`). The sound requires VISE with engine_bind and ASI support on LARP AMD 1.0.2.1. Without this step the car uses Schafter audio.
+
+This standalone S65 has not been road-tested in the game yet. See the included README for test notes and removal instructions.
 
 ## What you need
 
@@ -87,6 +92,7 @@ Open an issue and tell me:
 
 ## Credits
 
+- **Mercedes-AMG S65 W222 model** by [Black Snow](https://sketchfab.com/3d-models/mersedes-benz-s65-w222-f42d9d13b0404b5b9a2302a4c590a94d), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), adapted by hazey. Audio redistribution rights are unverified.
 - **BMW M5 Touring model:** ["2025 BMW M5 G99 Touring"](https://sketchfab.com/3d-models/2025-bmw-m5-g99-touring-2a9a46b0d2a34dd4947be27ce6c98d3d) by [Ddiaz Design](https://sketchfab.com/ddiaz-design), [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), changed by hazey. Shared under the same licence
 - **BMW M3 CS Touring model:** from Sketchfab, most likely by OUTPISTON. The exact author and licence are not confirmed. Is it yours? Open an issue
 - **Loader:** based on [s21carloader](https://github.com/Parricidium/s21carloader) by S21, MIT licence, see [loader/LICENSES.txt](loader/LICENSES.txt)
