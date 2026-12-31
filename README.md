@@ -4,6 +4,10 @@ Extra cars for PC, game version 1.0.2.1. They do not replace a car, and no game 
 
 Looking for my cars that replace a car from the game? Those are at [Hazey Car Loader](https://github.com/RandomNoob402/Hazey-Car-Loader).
 
+## Hazey Car Loader 2.0 Preview
+
+[Download the combined loader](https://github.com/RandomNoob402/Hazey-Car-Loader/raw/main/preview-2.0/Hazey%20Car%20Loader%202.0%20Preview.zip) to manage standalone cars and replacers in one window. [Setup and test status](https://github.com/RandomNoob402/Hazey-Car-Loader/tree/main/preview-2.0). Replacers change game files. This preview has only been tested with simulated launcher folders.
+
 ![Hazey Standalone Loader](screenshot.png)
 
 ## Hazey Standalone Loader
