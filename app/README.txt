@@ -1,4 +1,4 @@
-﻿HAZEY STANDALONE LOADER 0.7 (test version)
+﻿HAZEY STANDALONE LOADER 0.7.1 (test version)
 Made by hazey
 
 Adds standalone cars to your launcher and turns them on and off. For PC, game version 1.0.2.1, offline / single player only.
@@ -60,6 +60,9 @@ The original three loader components have source code on GitHub:
   files\engine\hazeybuild.exe   prepares the cars for the game
   files\engine\car_switch.dll   only the on/off switch of a car, it does nothing itself
 https://github.com/RandomNoob402/Hazey-Standalone-Cars
+
+NEW IN 0.7.1
+The checkbox depends on the included WAV files. Choose sound even with the car off or VISE unavailable. Pending sound activates when you enable the car or reopen the app with VISE ready. Select the launcher folder containing bin-test.
 
 NEW IN 0.7
 Custom sound checkbox for cars with WAV packs. Tested with the S65 standalone ZIP and simulated shifts. In-game verification pending.

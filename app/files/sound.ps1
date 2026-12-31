@@ -64,7 +64,8 @@ function PackInfo($c){
 function ViseProblem {
     $v=Join-Path $script:Base 'bin-test'
     try{
-        if(!(Exists (Join-Path $script:Base 'larp.exe')) -or !(Exists "$v\vise_core.dll") -or !(Exists "$v\scripts\lib\audio.luau")){return 'Needs LARP and VISE with scripts/lib/audio.luau in bin-test.'}
+        if(!(Exists (Join-Path $script:Base 'larp.exe')) -and !(Exists "$v\larp.exe")){return 'LARP was not found in the launcher folder or bin-test.'}
+        if(!(Exists "$v\vise_core.dll") -or !(Exists "$v\scripts\lib\audio.luau")){return 'Needs LARP and VISE with scripts/lib/audio.luau in bin-test.'}
         if([IO.File]::ReadAllText("$v\scripts\lib\audio.luau") -notmatch 'function Audio.register_model_engine' -or [IO.File]::ReadAllText("$v\scripts\lib\audio.luau") -notmatch 'function Audio.tick_player_engine'){return 'Update the VISE audio library.'}
         if((HashFile "$v\vise_core.dll") -ne 'db3e5c593e59865d51eb7619873fc8bd6bfc9089377f1534d3e2aa052b435c0e'){return 'This test loader supports the verified VISE 0.7.1 build only.'}
     }catch{return 'Cannot read VISE files.'}
@@ -152,8 +153,9 @@ function SetAudio($id,[bool]$enable){
 }
 function ChooseAudio($id,[bool]$enable){
     $c=GetCar $id
-    if($enable -and (!$c.HasAudio -or !$c.On)){throw 'Turn on a car with a sound pack first.'}
-    SetAudio $id $enable
+    MustBeClosed
+    if(!$c.HasAudio){throw 'This car has no complete audio pack.'}
+    if(!$enable -or ($c.On -and !(ViseProblem))){SetAudio $id $enable}
     $off=Join-Path $c.Dir 'hazey-sound/off'
     if($enable){if(Exists $off){[IO.File]::Delete($off)}}
     elseif($c.HasAudio){[IO.File]::WriteAllText($off,'off')}

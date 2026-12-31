@@ -1,4 +1,4 @@
-﻿# Hazey Standalone Loader 0.7, made by hazey. Adds standalone cars to your launcher and turns them on and off.
+﻿# Hazey Standalone Loader 0.7.1, made by hazey. Adds standalone cars to your launcher and turns them on and off.
 # It never changes the files of the game. Car files go into mods. Optional audio goes into bin-test.
 #   mods\<car>\ and mods\<car>.dll        one car (the .dll is only the on/off switch, it does nothing itself)
 #   mods\hazeyloader.dll, mods\hazeyloader\   the loader that brings the cars into the game, in memory
@@ -57,13 +57,14 @@ function Friendly($e) {
 # ---- launcher folder
 # A launcher folder has larp.exe or vodka.exe in it, or was used by this loader before.
 function IsLauncher($p) {
-    $p -and (Exists $p) -and ((Exists (Join-Path $p 'larp.exe')) -or (Exists (Join-Path $p 'vodka.exe')) -or (Exists (Join-Path $p 'mods\hazeyloader')))
+    $p -and (Exists $p) -and ((Exists (Join-Path $p 'larp.exe')) -or (Exists (Join-Path $p 'bin-test/larp.exe')) -or (Exists (Join-Path $p 'vodka.exe')) -or (Exists (Join-Path $p 'mods\hazeyloader')))
 }
 
 function FindLauncher($p) {
     # the folder itself, its "mods" folder, or one folder deeper
     if(!$p -or !(Exists $p)){ return $null }
     $p=[IO.Path]::GetFullPath($p).TrimEnd('\')
+    if((Split-Path $p -Leaf) -eq 'bin-test' -and (Exists (Join-Path $p 'larp.exe'))){$p=Split-Path $p -Parent}
     $l=@($p)
     if((Split-Path $p -Leaf) -eq 'mods'){ $l+=Split-Path $p -Parent }
     foreach($n in 'bin','launcher'){ $l+=Join-Path $p $n }
@@ -134,6 +135,7 @@ function ReadCar($dir) {
         Info=$null
         HasAudio=$false
         AudioOn=$false
+        AudioWanted=$false
         AudioNote='This mod does not include custom sound.'
     }
     try {
@@ -170,6 +172,7 @@ function ReadCar($dir) {
         $c.AudioOn=$c.Id -in (SoundIndex).ids
         if(Exists (Join-Path $dir 'hazey-sound/rpm.txt')){
             $c.HasAudio=[bool](PackInfo $c)
+            $c.AudioWanted=$c.HasAudio -and !(Exists (Join-Path $dir 'hazey-sound/off'))
             $c.AudioNote=ViseProblem
             if(!$c.AudioNote){$c.AudioNote='Use the included RPM sounds. Uncheck to use the original engine.'}
         }
@@ -617,7 +620,7 @@ function SetGame($p) {
 function Report {
     # text to send along with a question; the name of the Windows user is taken out
     $o=New-Object Text.StringBuilder
-    $null=$o.AppendLine('Hazey Standalone Loader 0.7').AppendLine("Windows $([Environment]::OSVersion.Version)").AppendLine("Launcher: $($script:Base)")
+    $null=$o.AppendLine('Hazey Standalone Loader 0.7.1').AppendLine("Windows $([Environment]::OSVersion.Version)").AppendLine("Launcher: $($script:Base)")
     foreach($c in $script:Cars) {
         $null=$o.AppendLine("Car: $($c.Id) | $($c.Name) | $($c.Version) | $(if($c.On){'on'}else{'off'}) $($c.Broken)")
     }

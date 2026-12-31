@@ -10,7 +10,7 @@ Looking for my cars that replace a car from the game? Those are at [Hazey Car Lo
 
 An app that adds my standalone cars and turns them on and off.
 
-**[Download Hazey Standalone Loader 0.7 (test version, 1 MB)](https://github.com/RandomNoob402/Hazey-Standalone-Cars/raw/main/Hazey%20Standalone%20Loader%20%28by%20hazey%29.zip)**
+**[Download Hazey Standalone Loader 0.7.1 (test version, 1 MB)](https://github.com/RandomNoob402/Hazey-Standalone-Cars/raw/main/Hazey%20Standalone%20Loader%20%28by%20hazey%29.zip)**
 
 1. Unzip it and open `Hazey Standalone Loader.cmd`
 2. Pick your launcher folder, the one with `larp.exe` or `vodka.exe` in it
@@ -29,14 +29,15 @@ It also finds cars you installed by hand. More help is in the [README](app/READM
 
 All three cars passed a loader build together. Only the BMW packages include the loader.
 
-### Custom sound in 0.7
+### Custom sound in 0.7.1
 
 Close the game and launcher. Back up your save, `mods` and `bin-test`. If you installed the standalone S65 audio manually, first move `scripts/S65W222_V12.luau` and `plugins/S65W222Gear.asi` out of `bin-test` to avoid hearing it twice.
 
-Drag the S65 ZIP into the 0.7 app, even if you imported it with an older version. Skip the manual SOUND step in the S65 ZIP. The app enables the included V12 and DSG sounds automatically on compatible setups.
+Drag the S65 ZIP into the 0.7.1 app, even if you imported it with an older version. Skip the manual SOUND step in the S65 ZIP. The app enables the included V12 and DSG sounds automatically on compatible setups.
 
 - Uncheck **Custom sound** on the car card to hear the donor engine. The app remembers your choice.
-- The checkbox stays grey for cars without a complete sound pack, cars that are off or setups without the supported VISE build.
+- With the game and launcher closed, the checkbox is available for any car with a complete sound pack. You can save your choice even when the car is off or VISE is unavailable.
+- If you see **Sound pending**, enable the car or reopen the app once VISE is ready. Version 0.7.1 also detects `bin-test/larp.exe`. Select the launcher folder containing `bin-test`.
 - Custom audio requires LARP AMD 1.0.2.1 and the verified VISE 0.7.1 build in `bin-test` with its audio library. The app ignores scripts and plugins from car ZIPs.
 - Tested with the S65 ZIP, multiple cars and simulated shifts. In-game audio testing is pending.
 

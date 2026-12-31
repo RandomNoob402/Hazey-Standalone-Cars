@@ -235,11 +235,11 @@ function Draw {
         })) | Where-Object { $_ }) -join '  |  '
         $script:Drawing=$true
         $o.Switch.IsChecked=$c.On
-        $o.Audio.IsChecked=$c.AudioOn
-        $o.Audio.IsEnabled=!$lock -and $c.On -and ($c.AudioOn -or ($c.HasAudio -and !$c.Broken -and !$script:ViseIssue))
+        $o.Audio.IsChecked=$c.AudioWanted
+        $o.Audio.IsEnabled=!$lock -and $c.HasAudio
         $o.Audio.ToolTip=$c.AudioNote
         $o.Audio.Opacity=if($o.Audio.IsEnabled){1.0}else{0.52}
-        $o.Audio.Content=if(!$c.HasAudio){'Custom sound (not included)'}elseif(!$c.On){'Custom sound (car off)'}elseif($script:ViseIssue){'Custom sound (check VISE)'}else{'Custom sound'}
+        $o.Audio.Content=if(!$c.HasAudio){'Custom sound (not included)'}else{'Custom sound'}
         $script:Drawing=$false
         $o.Switch.IsEnabled=!$lock -and (!$c.Broken -or $c.On)
         [Windows.Automation.AutomationProperties]::SetName($o.Switch,"$($c.Name), on or off")
@@ -253,6 +253,10 @@ function Draw {
             'On and ready to spawn','Good'
         } else{ 'On','Good' }
         $o.State.Text=$s[0]
+        if($c.AudioWanted -and $c.On -and ($script:ViseIssue -or !$c.AudioOn)){
+            $reason=if($script:ViseIssue){$script:ViseIssue}else{'Reopen the loader with the game closed.'}
+            $o.State.Text+=" - Sound pending. $reason"
+        }
         $o.State.Foreground=Color $s[1]
         Show $o.Copy ([bool]$c.Model)
         $o.Copy.ToolTip="For Menyoo and other trainers: $($c.Model)"
@@ -307,7 +311,7 @@ function Draw {
     Show $uiScroll (!$none)
     if(!$script:Mods) {
         $uiEmptyTitle.Text='First, find your launcher'
-        $uiEmptyText.Text='Pick the folder with larp.exe or vodka.exe in it. The cars go in its "mods" folder. The files of the game are not changed.'
+        $uiEmptyText.Text='Pick the launcher folder containing bin-test, larp.exe or vodka.exe. The cars go in its "mods" folder. The files of the game are not changed.'
         $uiEmptyBtn.Content='Pick launcher folder'
     }
     elseif(!$script:Cars) {
@@ -431,6 +435,12 @@ function Start-Up {
     ImportFolder
     Refresh
     UpdateLoader
+    if(!(GameRuns)){
+        foreach($car in @($script:Cars|Where-Object {$_.On -and $_.AudioWanted -and !$_.AudioOn})){
+            try{EnablePack $car.Id}catch{$script:Notes+="Sound $($car.Id) - $(Friendly $_)"}
+        }
+        Refresh
+    }
     $script:Last=LastProblem
     RunCheck
 }
