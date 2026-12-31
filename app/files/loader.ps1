@@ -1,5 +1,5 @@
-﻿# Hazey Standalone Loader 0.7.1, made by hazey. Adds standalone cars to your launcher and turns them on and off.
-# It never changes the files of the game. Car files go into mods. Optional audio goes into bin-test.
+﻿# Hazey Standalone Loader 0.7.2, made by hazey. Adds standalone cars to your launcher and turns them on and off.
+# It never changes the files of the game. Car files go into mods. Optional audio goes into the scripts and plugins folders of VISE.
 #   mods\<car>\ and mods\<car>.dll        one car (the .dll is only the on/off switch, it does nothing itself)
 #   mods\hazeyloader.dll, mods\hazeyloader\   the loader that brings the cars into the game, in memory
 # It remembers your launcher folder in settings.txt next to this script. It does not use the internet. (One menu item opens the GitHub page in your browser, only when you click it.)
@@ -12,7 +12,7 @@ $engine=Join-Path $here 'engine'
 Add-Type -AssemblyName System.IO.Compression,System.IO.Compression.FileSystem,Microsoft.VisualBasic
 . (Join-Path $here 'sound.ps1')
 $engineHash=@{
-    'HazeyGear.asi'='f7f45ec9d10d76ae4da0e46337432e26aab629dd518efd30adc6b91a47054c4a'
+    'HazeyGear.asi'='4dcda8acb02d8715d6f7cf744b1446576c3bc57bbc7ca522defe05e1328180fc'
     'hazeyloader.dll'='d5ab466155392f141f2b1d2556ea053d7adc0ede2b5024ba70207dcadbc16ba0'
     'hazeybuild.exe'='f671e761698a3cd7e4b830c13ef37c3164f1aefb0b816995d5ebb033c5023d47'
     'car_switch.dll'='0999a1a8bc694acc93c1a418687c539eaaab5e465068911caec60de445a67109'
@@ -620,7 +620,7 @@ function SetGame($p) {
 function Report {
     # text to send along with a question; the name of the Windows user is taken out
     $o=New-Object Text.StringBuilder
-    $null=$o.AppendLine('Hazey Standalone Loader 0.7.1').AppendLine("Windows $([Environment]::OSVersion.Version)").AppendLine("Launcher: $($script:Base)")
+    $null=$o.AppendLine('Hazey Standalone Loader 0.7.2').AppendLine("Windows $([Environment]::OSVersion.Version)").AppendLine("Launcher: $($script:Base)")
     foreach($c in $script:Cars) {
         $null=$o.AppendLine("Car: $($c.Id) | $($c.Name) | $($c.Version) | $(if($c.On){'on'}else{'off'}) $($c.Broken)")
     }

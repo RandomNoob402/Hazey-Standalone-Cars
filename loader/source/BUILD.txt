@@ -17,9 +17,9 @@ SHA-256 OF THE FILES IN THE APP
 0999a1a8bc694acc93c1a418687c539eaaab5e465068911caec60de445a67109  car_switch.dll
 f671e761698a3cd7e4b830c13ef37c3164f1aefb0b816995d5ebb033c5023d47  hazeybuild.exe
 d5ab466155392f141f2b1d2556ea053d7adc0ede2b5024ba70207dcadbc16ba0  hazeyloader.dll
-f7f45ec9d10d76ae4da0e46337432e26aab629dd518efd30adc6b91a47054c4a  HazeyGear.asi
+4dcda8acb02d8715d6f7cf744b1446576c3bc57bbc7ca522defe05e1328180fc  HazeyGear.asi
 
-OPTIONAL SHIFT AUDIO (APP 0.7)
+OPTIONAL SHIFT AUDIO (APP 0.7.2)
 Build with 64-bit MinGW GCC in this folder:
 gcc -O2 -Wall -Wextra -Werror -shared -static-libgcc -s -o HazeyGear.asi HazeyGear.c -lwinmm
 The app checks the bundled file against its SHA-256 in app/files/loader.ps1.

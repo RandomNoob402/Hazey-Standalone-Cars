@@ -61,13 +61,30 @@ function PackInfo($c){
     if($waves.Count -notin 4,8){throw 'Incomplete shift sounds'}
     @{Waves=$waves;RPM=$rpm.Split(',');Key=$c.Model.Substring(2).ToUpperInvariant()}
 }
+# The folder in the launcher folder where VISE is: next to vodka.exe or larp.exe, or in bin-test or bin. $null = no VISE.
+function ViseRoot {
+    if(!$script:Base){return $null}
+    foreach($r in 'bin-test','','bin'){
+        if(Exists (Join-Path (Join-Path $script:Base $r) 'vise_core.dll')){return $r}
+    }
+    return $null
+}
+$script:ViseSeen=@{}
 function ViseProblem {
-    $v=Join-Path $script:Base 'bin-test'
+    $r=ViseRoot
+    if($null -eq $r){return 'Custom sound needs VISE. Install VISE in your launcher first (free, on GitHub).'}
+    $v=(Join-Path $script:Base $r).TrimEnd('\')
     try{
-        if(!(Exists (Join-Path $script:Base 'larp.exe')) -and !(Exists "$v\larp.exe")){return 'LARP was not found in the launcher folder or bin-test.'}
-        if(!(Exists "$v\vise_core.dll") -or !(Exists "$v\scripts\lib\audio.luau")){return 'Needs LARP and VISE with scripts/lib/audio.luau in bin-test.'}
-        if([IO.File]::ReadAllText("$v\scripts\lib\audio.luau") -notmatch 'function Audio.register_model_engine' -or [IO.File]::ReadAllText("$v\scripts\lib\audio.luau") -notmatch 'function Audio.tick_player_engine'){return 'Update the VISE audio library.'}
-        if((HashFile "$v\vise_core.dll") -ne 'db3e5c593e59865d51eb7619873fc8bd6bfc9089377f1534d3e2aa052b435c0e'){return 'This test loader supports the verified VISE 0.7.1 build only.'}
+        $lib="$v\scripts\lib\audio.luau";$asi="$v\plugins\vise-luau.asi"
+        if(!(Exists $asi)){return 'VISE has no script loader (plugins\vise-luau.asi). Install VISE again.'}
+        if(!(Exists $lib)){return 'VISE has no audio library (scripts\lib\audio.luau). Update VISE.'}
+        # Not tied to one version of VISE: what counts is that it can play engine sounds.
+        $key="$asi|$(([IO.FileInfo]$asi).Length)|$([IO.File]::GetLastWriteTimeUtc($asi).Ticks)"
+        if(!$script:ViseSeen.ContainsKey($key)){
+            $script:ViseSeen[$key]=[Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes($asi)).Contains('engine_bind')
+        }
+        $t=[IO.File]::ReadAllText($lib)
+        if(!$script:ViseSeen[$key] -or $t -notmatch 'function Audio\.register_model_engine' -or $t -notmatch 'function Audio\.tick_player_engine'){return 'This VISE is too old for custom sound. Update VISE.'}
     }catch{return 'Cannot read VISE files.'}
     return ''
 }
@@ -76,13 +93,19 @@ function SoundState {
 }
 function SoundIndex {
     $p=SoundState
-    if(Exists $p){return ([IO.File]::ReadAllText($p)|ConvertFrom-Json)}
-    [pscustomobject]@{ids=@();files=@()}
+    if(Exists $p){
+        $i=[IO.File]::ReadAllText($p)|ConvertFrom-Json
+        # up to 0.7.1 the files were always in bin-test
+        if($null -eq $i.root){$i|Add-Member -Force NoteProperty root 'bin-test'}
+        return $i
+    }
+    [pscustomobject]@{ids=@();files=@();root=''}
 }
-function SafeSoundPath($rel){
+function SafeSoundPath($rel,$root){
+    if($root -notin '','bin-test','bin'){throw 'Invalid sound folder'}
     if($rel -notmatch '^(plugins/HazeyGear\.asi|scripts/HazeyAudio\.luau|scripts/hazey_audio/[0-9A-F]{16}/(idle|low|mid|high|dsg[12]|down[12])\.wav)$'){throw 'Invalid sound path'}
     $p=$script:Base
-    foreach($part in ('bin-test/'+$rel).Split('/')){
+    foreach($part in ($(if($root){"$root/"})+$rel).Split('/')){
         $p=Join-Path $p $part
         if((Exists $p) -and ((Get-Item -Force -LiteralPath $p).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw "Linked path skipped: $part"}
     }
@@ -96,6 +119,8 @@ function WriteSound($path,[byte[]]$data){
 function SetAudio($id,[bool]$enable){
     MustBeClosed
     $old=SoundIndex
+    $root=ViseRoot
+    if($null -eq $root){$root=$old.root}
     $ids=@($old.ids|Where-Object {$_ -and $_ -ne $id})
     if($enable){
         $problem=ViseProblem
@@ -109,7 +134,7 @@ function SetAudio($id,[bool]$enable){
         $a=PackInfo $c
         if(!$c.On -or !$a){throw "No active car with a valid sound pack: $key"}
         $hash=$a.Key
-        if($hash -eq '333933EF5F5740D8' -and ((Exists "$script:Base\bin-test\scripts\S65W222_V12.luau") -or (Exists "$script:Base\bin-test\plugins\S65W222Gear.asi"))){throw 'Manual S65 audio already installed. Move the standalone S65 script and ASI aside first to avoid double sound.'}
+        if($hash -eq '333933EF5F5740D8' -and ((Exists (Join-Path $script:Base "$root\scripts\S65W222_V12.luau")) -or (Exists (Join-Path $script:Base "$root\plugins\S65W222Gear.asi")))){throw 'Manual S65 audio already installed. Move the standalone S65 script and ASI aside first to avoid double sound.'}
         $prefix="hazey_audio/$hash"
         foreach($n in $a.Waves.Keys){$out.Add("scripts/$prefix/$n.wav",$a.Waves[$n])}
         if($a.Waves.Count -eq 8){$out['plugins/HazeyGear.asi']=OwnFile 'HazeyGear.asi'}
@@ -122,7 +147,7 @@ function SetAudio($id,[bool]$enable){
     if($ids.Count){$out['scripts/HazeyAudio.luau']=[Text.Encoding]::ASCII.GetBytes($lua+"vise.on_tick(function() Audio.tick_player_engine() end)`n")}
     $before=@{};$after=@{};$records=@()
     foreach($row in $old.files){
-        $p=SafeSoundPath $row.path
+        $p=SafeSoundPath $row.path $old.root
         if(Exists $p){
             $b=[IO.File]::ReadAllBytes($p)
             if((HashBytes $b) -ne $row.sha){throw "Existing audio file changed outside the loader. Back it up and move it aside first: $p"}
@@ -130,14 +155,14 @@ function SetAudio($id,[bool]$enable){
         }
     }
     foreach($rel in $out.Keys){
-        $p=SafeSoundPath $rel
+        $p=SafeSoundPath $rel $root
         if((Exists $p) -and !$before.ContainsKey($p)){throw "Audio file already exists. Move it aside first: $p"}
         $after[$p]=$out[$rel]
         $records+=@{path=$rel;sha=(HashBytes $out[$rel])}
     }
     $state=SoundState
     if(Exists $state){$before[$state]=[IO.File]::ReadAllBytes($state)}
-    if($ids.Count){$after[$state]=[Text.Encoding]::UTF8.GetBytes((@{ids=$ids;files=$records}|ConvertTo-Json -Depth 5))}
+    if($ids.Count){$after[$state]=[Text.Encoding]::UTF8.GetBytes((@{root=$root;ids=$ids;files=$records}|ConvertTo-Json -Depth 5))}
     $written=@();$removed=@()
     try{
         foreach($p in $before.Keys){

@@ -71,20 +71,21 @@ static void report(const char *msg,int a,int b){
     FILE *f=_wfsopen(logpath,L"a",_SH_DENYNO);
     if(f){fprintf(f,"%s %d -> %d\n",msg,a,b);fclose(f);}
 }
+// The game that runs in this process, whatever name or launcher it has. A launcher may add its own parts behind the
+// game, so it can be bigger. A copy of the file that something only reads has no code that can run at 0x8EC200.
 static Addr image(void){
-    wchar_t file[MAX_PATH];swprintf(file,MAX_PATH,L"%lsvise.log",root);
-    FILE *f=_wfsopen(file,L"r",_SH_DENYNO);
-    if(!f)return 0;
-    char line[1024];Addr base=0;
-    while(fgets(line,sizeof line,f)){
-        if(strstr(line,"matched target image: build='1.0.2.1'") && strstr(line," base=0x"))
-            base=strtoull(strstr(line," base=0x")+6,NULL,16);
+    MEMORY_BASIC_INFORMATION q,c;uint8_t *p=0;
+    while(VirtualQuery(p,&q,sizeof q)){
+        uint8_t *b=q.BaseAddress,*next=b+q.RegionSize;
+        if(q.State==MEM_COMMIT && q.BaseAddress==q.AllocationBase && !(q.Protect&(PAGE_NOACCESS|PAGE_GUARD)) && q.RegionSize>=0x400){
+            unsigned pe=(word((Addr)b)&0xffff)==0x5a4d?word((Addr)b+60):0;
+            if(pe && pe<0x300 && word((Addr)b+pe)==0x4550 && word((Addr)b+pe+8)==0x6af783d4 && word((Addr)b+pe+80)>=184995840 &&
+               VirtualQuery(b+0x8ec200,&c,sizeof c) && c.State==MEM_COMMIT && (c.Protect&0xf0))return (Addr)b;
+        }
+        if(next<=p)break;
+        p=next;
     }
-    fclose(f);
-    if(!base)return 0;
-    unsigned pe=word(base+60);
-    if(pe>0x400 || word(base+pe)!=0x4550 || word(base+pe+8)!=0x6af783d4 || word(base+pe+80)!=184995840)return 0;
-    return base;
+    return 0;
 }
 static short pcm[4][9600];
 static WAVEHDR clips[4];
@@ -103,9 +104,9 @@ static int prepare(HWAVEOUT dev,int i){
 static DWORD WINAPI run(void *unused){
     (void)unused;
     Addr base=0;
-    for(int i=0;i<60&&!base;i++){Sleep(500);base=image();}
-    if(!base){report("Geen passende VISE-gameversie",0,0);return 0;}
-    report("HazeyGear 0.7 klaar",0,0);
+    for(int i=0;i<1200&&!base;i++){Sleep(500);base=image();}
+    if(!base){report("game 1.0.2.1 not found",0,0);return 0;}
+    report("HazeyGear 0.7.2 ready",0,0);
     HWAVEOUT dev=NULL;
     WAVEFORMATEX fmt={WAVE_FORMAT_PCM,1,48000,96000,2,16,0};
     Addr loaded=0;int ready=0;State s={0};DownRun runState={0};unsigned toggle[2]={0};
