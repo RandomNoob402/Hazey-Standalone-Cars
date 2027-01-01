@@ -28,7 +28,7 @@ It also finds cars you installed by hand. More help is in the [README](app/READM
 | Car | Version | Drives and sounds like | Spawn code | Download |
 |---|---|---|---|---|
 | BMW M3 CS Touring | 0.6 (test version) | Jugular | `0x09B2D002D0E18DE2` | [Download (7 MB)](https://github.com/RandomNoob402/Hazey-Standalone-Cars/raw/main/cars/BMW%20M3%20CS%20Touring%20ADD-ON%200.6%20%28by%20hazey%29.zip) |
-| BMW M5 Touring (G99) | 0.5 (test version) | Jugular | `0x237FB1DF01D48B3F` | [Download (7 MB)](https://github.com/RandomNoob402/Hazey-Standalone-Cars/raw/main/cars/BMW%20M5%20Touring%20ADD-ON%200.5%20%28by%20hazey%29.zip) |
+| BMW M5 Touring (G99) | 0.6 (test version) | Jugular with optional M5 engine and gear sound | `0x237FB1DF01D48B3F` | [Download (9 MB)](https://github.com/RandomNoob402/Hazey-Standalone-Cars/raw/main/cars/BMW%20M5%20Touring%20ADD-ON%200.6%20%28by%20hazey%29.zip) · [0.5 without sound](https://github.com/RandomNoob402/Hazey-Standalone-Cars/raw/main/cars/BMW%20M5%20Touring%20ADD-ON%200.5%20%28by%20hazey%29.zip) |
 | Mercedes-AMG S65 W222 | 1.0 (test version) | Schafter V12 with optional V12 + DSG sound 3.1 | `0x333933EF5F5740D8` | [Download (9 MB)](https://github.com/RandomNoob402/Hazey-Standalone-Cars/raw/main/cars/Mercedes-AMG%20S65%20W222%20-%20STANDALONE%20MET%20SOUND%203.1%20%28by%20hazey%29.zip) |
 
 All three cars passed a loader build together. Only the BMW packages include the loader.
@@ -37,7 +37,7 @@ All three cars passed a loader build together. Only the BMW packages include the
 
 Close the game and launcher. Back up your save and `mods`. If you installed the standalone S65 audio manually, first move `scripts/S65W222_V12.luau` and `plugins/S65W222Gear.asi` out of the folder with VISE to avoid hearing it twice.
 
-Drag the S65 ZIP into the 0.7.2 app, even if you imported it with an older version. Skip the manual SOUND step in the S65 ZIP. The app enables the included V12 and DSG sounds automatically on compatible setups.
+Drag the S65 ZIP into the 0.7.2 app, even if you imported it with an older version. Skip the manual SOUND step in the S65 ZIP. The app enables the included V12 and DSG sounds automatically on compatible setups. The M5 Touring 0.6 works the same way: add its ZIP in the app.
 
 - Uncheck **Custom sound** on the car card to hear the donor engine. The app remembers your choice.
 - With the game and launcher closed, the checkbox is available for any car with a complete sound pack. You can save your choice even when the car is off or VISE is unavailable.
@@ -99,7 +99,7 @@ The app scripts can be opened in Notepad. Build instructions for the compiled co
 
 **The car does not appear, and the trainer says it worked?** In the first versions the loader gave up without a message when another mod had changed the same place in the game. Get the newest version of the app or of the car. Now it works together with such a mod, or tells you on the screen what is wrong.
 
-**"Invalid vehicle model" on Larp More Better 0.9?** That launcher runs and reads the game in another way. Get app 0.5, M3 0.6 or M5 0.5: those are made for it too.
+**"Invalid vehicle model" on Larp More Better 0.9?** That launcher runs and reads the game in another way. Get app 0.5, M3 0.6 or M5 0.5 or newer: those are made for it too.
 
 Open an issue and tell me:
 - what happens exactly, with a screenshot
